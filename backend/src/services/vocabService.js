@@ -1,0 +1,343 @@
+const fs = require('fs');
+const path = require('path');
+const XLSX = require('xlsx');
+const vocabModel = require('../models/vocabModel');
+
+/**
+ * Xóa file vật lý lưu trữ nếu tồn tại
+ */
+const removeFileIfExists = (relativeUrl) => {
+  if (!relativeUrl || !relativeUrl.startsWith('/uploads/')) return;
+  const filePath = path.join(__dirname, '../../', relativeUrl);
+  if (fs.existsSync(filePath)) {
+    try {
+      fs.unlinkSync(filePath);
+    } catch (e) {
+      console.warn('Không thể xóa file:', e.message);
+    }
+  }
+};
+
+const vocabService = {
+  /**
+   * Lấy danh sách từ vựng kèm lọc & phân trang (WBS 5.2, 5.10)
+   */
+  async getVocabularies(query, userId = null) {
+    const page = Math.max(1, parseInt(query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 20));
+    const courseId = query.courseId ? Number(query.courseId) : undefined;
+    const topicId = query.topicId ? Number(query.topicId) : undefined;
+    const keyword = query.keyword ? String(query.keyword).trim() : undefined;
+    const status = query.status ? String(query.status).trim() : undefined;
+
+    return await vocabModel.findVocabularies({
+      courseId,
+      topicId,
+      keyword,
+      status,
+      userId,
+      page,
+      limit
+    });
+  },
+
+  /**
+   * Lấy chi tiết 1 từ vựng theo ID
+   */
+  async getVocabById(id, userId = null) {
+    const vocab = await vocabModel.findVocabById(id, userId);
+    if (!vocab) {
+      const err = new Error('Không tìm thấy từ vựng');
+      err.statusCode = 404;
+      throw err;
+    }
+    return vocab;
+  },
+
+  /**
+   * Thêm mới 1 từ vựng (WBS 5.3)
+   */
+  async createVocab(vocabData, files = {}) {
+    const { word, meaningVi } = vocabData;
+
+    if (!word || !word.trim()) {
+      const err = new Error('Từ tiếng Anh không được để trống');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (!meaningVi || !meaningVi.trim()) {
+      const err = new Error('Nghĩa tiếng Việt không được để trống');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    let imageUrl = vocabData.imageUrl || null;
+    let audioUrl = vocabData.audioUrl || null;
+
+    if (files.image && files.image[0]) {
+      imageUrl = `/uploads/vocab-images/${files.image[0].filename}`;
+    }
+
+    if (files.audio && files.audio[0]) {
+      audioUrl = `/uploads/vocab-audio/${files.audio[0].filename}`;
+    }
+
+    const newVocabId = await vocabModel.createVocab({
+      courseId: vocabData.courseId ? Number(vocabData.courseId) : null,
+      topicId: vocabData.topicId ? Number(vocabData.topicId) : null,
+      word: word.trim(),
+      partOfSpeech: vocabData.partOfSpeech ? vocabData.partOfSpeech.trim() : null,
+      ipa: vocabData.ipa ? vocabData.ipa.trim() : null,
+      meaningVi: meaningVi.trim(),
+      exampleEn: vocabData.exampleEn ? vocabData.exampleEn.trim() : null,
+      exampleVi: vocabData.exampleVi ? vocabData.exampleVi.trim() : null,
+      audioUrl,
+      imageUrl
+    });
+
+    return await vocabModel.findVocabById(newVocabId);
+  },
+
+  /**
+   * Import từ vựng hàng loạt từ file Excel/CSV trong Transaction (WBS 5.4)
+   */
+  async importExcel(filePath, options = {}) {
+    const { courseId, topicId } = options;
+
+    if (!filePath || !fs.existsSync(filePath)) {
+      const err = new Error('Không tìm thấy file Excel tải lên');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    let workbook;
+    try {
+      workbook = XLSX.readFile(filePath);
+    } catch (parseError) {
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      const err = new Error(`Lỗi đọc file Excel: ${parseError.message}`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const firstSheetName = workbook.SheetNames[0];
+    if (!firstSheetName) {
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      const err = new Error('File Excel rỗng, không có trang tính nào');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const worksheet = workbook.Sheets[firstSheetName];
+    const rawRows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+    // Xóa file tạm sau khi đã đọc dữ liệu vào bộ nhớ
+    try {
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    } catch (e) {
+      console.warn('Không thể xóa file tạm excel:', e.message);
+    }
+
+    if (!rawRows || rawRows.length === 0) {
+      const err = new Error('File Excel không có dữ liệu hàng nào');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    // Chuẩn hóa và ánh xạ các cột từ vựng
+    const vocabList = [];
+    for (const row of rawRows) {
+      // Tìm các trường dựa trên nhiều biến thể tên cột (Tiếng Anh / Tiếng Việt)
+      const word =
+        row.word ||
+        row.Word ||
+        row['Từ vựng'] ||
+        row['Từ tiếng Anh'] ||
+        row['từ'] ||
+        '';
+
+      const partOfSpeech =
+        row.part_of_speech ||
+        row.partOfSpeech ||
+        row.pos ||
+        row['Loại từ'] ||
+        row['Từ loại'] ||
+        '';
+
+      const ipa =
+        row.ipa ||
+        row.IPA ||
+        row['Phiên âm'] ||
+        row['Phát âm'] ||
+        '';
+
+      const meaningVi =
+        row.meaning_vi ||
+        row.meaningVi ||
+        row.meaning ||
+        row['Nghĩa tiếng Việt'] ||
+        row['Nghĩa'] ||
+        row['Ý nghĩa'] ||
+        '';
+
+      const exampleEn =
+        row.example_en ||
+        row.exampleEn ||
+        row.example ||
+        row['Ví dụ'] ||
+        row['Ví dụ tiếng Anh'] ||
+        '';
+
+      const exampleVi =
+        row.example_vi ||
+        row.exampleVi ||
+        row['Dịch ví dụ'] ||
+        row['Nghĩa ví dụ'] ||
+        '';
+
+      const audioUrl = row.audio_url || row.audioUrl || row['Audio'] || null;
+      const imageUrl = row.image_url || row.imageUrl || row['Image'] || null;
+
+      if (word.toString().trim() && meaningVi.toString().trim()) {
+        vocabList.push({
+          courseId: courseId ? Number(courseId) : null,
+          topicId: topicId ? Number(topicId) : null,
+          word: word.toString().trim(),
+          partOfSpeech: partOfSpeech ? partOfSpeech.toString().trim() : null,
+          ipa: ipa ? ipa.toString().trim() : null,
+          meaningVi: meaningVi.toString().trim(),
+          exampleEn: exampleEn ? exampleEn.toString().trim() : null,
+          exampleVi: exampleVi ? exampleVi.toString().trim() : null,
+          audioUrl: audioUrl ? audioUrl.toString().trim() : null,
+          imageUrl: imageUrl ? imageUrl.toString().trim() : null
+        });
+      }
+    }
+
+    if (vocabList.length === 0) {
+      const err = new Error(
+        'Không tìm thấy dòng từ vựng hợp lệ nào trong file. Yêu cầu tối thiểu cột: word (Từ vựng) và meaning_vi (Nghĩa tiếng Việt).'
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const importedCount = await vocabModel.bulkInsertVocab(vocabList);
+
+    return {
+      importedCount,
+      totalRowsProcessed: rawRows.length,
+      sample: vocabList.slice(0, 5)
+    };
+  },
+
+  /**
+   * Cập nhật 1 từ vựng (WBS 5.5)
+   */
+  async updateVocab(id, vocabData, files = {}) {
+    const existing = await vocabModel.findVocabById(id);
+    if (!existing) {
+      const err = new Error('Không tìm thấy từ vựng để cập nhật');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    let imageUrl = vocabData.imageUrl;
+    let audioUrl = vocabData.audioUrl;
+
+    if (files.image && files.image[0]) {
+      // Xóa ảnh cũ nếu có
+      removeFileIfExists(existing.image_url);
+      imageUrl = `/uploads/vocab-images/${files.image[0].filename}`;
+    }
+
+    if (files.audio && files.audio[0]) {
+      // Xóa audio cũ nếu có
+      removeFileIfExists(existing.audio_url);
+      audioUrl = `/uploads/vocab-audio/${files.audio[0].filename}`;
+    }
+
+    await vocabModel.updateVocab(id, {
+      courseId: vocabData.courseId !== undefined ? (vocabData.courseId ? Number(vocabData.courseId) : null) : undefined,
+      topicId: vocabData.topicId !== undefined ? (vocabData.topicId ? Number(vocabData.topicId) : null) : undefined,
+      word: vocabData.word !== undefined ? vocabData.word.trim() : undefined,
+      partOfSpeech: vocabData.partOfSpeech !== undefined ? vocabData.partOfSpeech.trim() : undefined,
+      ipa: vocabData.ipa !== undefined ? vocabData.ipa.trim() : undefined,
+      meaningVi: vocabData.meaningVi !== undefined ? vocabData.meaningVi.trim() : undefined,
+      exampleEn: vocabData.exampleEn !== undefined ? vocabData.exampleEn.trim() : undefined,
+      exampleVi: vocabData.exampleVi !== undefined ? vocabData.exampleVi.trim() : undefined,
+      audioUrl,
+      imageUrl
+    });
+
+    return await vocabModel.findVocabById(id);
+  },
+
+  /**
+   * Xóa 1 từ vựng (WBS 5.6)
+   */
+  async deleteVocab(id) {
+    const existing = await vocabModel.findVocabById(id);
+    if (!existing) {
+      const err = new Error('Không tìm thấy từ vựng để xóa');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    removeFileIfExists(existing.image_url);
+    removeFileIfExists(existing.audio_url);
+
+    await vocabModel.deleteVocab(id);
+    return true;
+  },
+
+  /**
+   * Xóa nhiều từ vựng (WBS 5.7)
+   */
+  async bulkDeleteVocab(ids) {
+    if (!Array.isArray(ids) || ids.length === 0) {
+      const err = new Error('Danh sách ID từ vựng cần xóa không hợp lệ hoặc đang rỗng');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const numericIds = ids.map((id) => Number(id)).filter((id) => !isNaN(id) && id > 0);
+    if (numericIds.length === 0) {
+      const err = new Error('Danh sách ID từ vựng không hợp lệ');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const deletedCount = await vocabModel.bulkDeleteVocab(numericIds);
+    return deletedCount;
+  },
+
+  /**
+   * Đánh dấu trạng thái từ vựng của học viên (WBS 5.9)
+   */
+  async markUserVocabStatus(userId, vocabularyId, status) {
+    if (!status || !['mastered', 'need_review'].includes(status)) {
+      const err = new Error("Trạng thái từ vựng không hợp lệ. Chỉ chấp nhận: 'mastered' hoặc 'need_review'");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const existing = await vocabModel.findVocabById(vocabularyId);
+    if (!existing) {
+      const err = new Error('Không tìm thấy từ vựng để đánh dấu trạng thái');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    await vocabModel.upsertUserVocabStatus(userId, vocabularyId, status);
+
+    return {
+      vocabularyId: Number(vocabularyId),
+      status,
+      updatedAt: new Date().toISOString()
+    };
+  }
+};
+
+module.exports = vocabService;

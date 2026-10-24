@@ -1,0 +1,187 @@
+const courseService = require('../services/courseService');
+
+/**
+ * Lấy danh sách khóa học (WBS 3.2, 3.8, 3.9, 3.10)
+ * Method: GET /api/courses
+ */
+const getAllCourses = async (req, res, next) => {
+  try {
+    const { keyword, level, page, limit, includeUnpublished } = req.query;
+
+    // Chỉ Admin và Teacher mới được xem khóa học chưa xuất bản (nếu yêu cầu)
+    const isAdminOrTeacher = req.user && ['Admin', 'Teacher'].includes(req.user.role);
+    const shouldIncludeUnpublished = isAdminOrTeacher && (includeUnpublished === 'true' || includeUnpublished === true);
+
+    const result = await courseService.getCourses({
+      keyword,
+      level,
+      page,
+      limit,
+      includeUnpublished: shouldIncludeUnpublished
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Lấy danh sách khóa học thành công',
+      data: result.courses,
+      pagination: result.pagination
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Lấy chi tiết 1 khóa học kèm topics và lessons (WBS 3.3)
+ * Method: GET /api/courses/:id
+ */
+const getCourseDetails = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user ? (req.user.userId || req.user.id) : null;
+
+    const course = await courseService.getCourseById(id, userId);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Lấy chi tiết khóa học thành công',
+      data: course
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Thêm một khóa học mới kèm upload ảnh bìa (WBS 3.4)
+ * Method: POST /api/courses
+ */
+const createCourse = async (req, res, next) => {
+  try {
+    const { title, description, level, isPublished } = req.body;
+    const file = req.file;
+
+    const newCourse = await courseService.createCourse(
+      { title, description, level, isPublished },
+      file
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: 'Tạo khóa học mới thành công!',
+      data: newCourse
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Chỉnh sửa khóa học và cập nhật ảnh bìa (WBS 3.5)
+ * Method: PUT /api/courses/:id
+ */
+const updateCourse = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const updateData = req.body;
+    const file = req.file;
+
+    const updatedCourse = await courseService.updateCourse(id, updateData, file);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Cập nhật khóa học thành công!',
+      data: updatedCourse
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Xóa 1 khóa học (WBS 3.6)
+ * Method: DELETE /api/courses/:id
+ */
+const deleteCourse = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    await courseService.deleteCourse(id);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Xóa khóa học thành công!'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Xóa nhiều khóa học theo mảng ID (WBS 3.7)
+ * Method: POST /api/courses/bulk-delete
+ */
+const bulkDeleteCourses = async (req, res, next) => {
+  try {
+    const { ids } = req.body;
+    const result = await courseService.bulkDeleteCourses(ids);
+
+    return res.status(200).json({
+      success: true,
+      message: `Đã xóa thành công ${result.deletedCount} khóa học!`,
+      data: result
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Học viên đăng ký tham gia khóa học (WBS 3.11)
+ * Method: POST /api/courses/:id/enroll
+ */
+const enrollCourse = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.userId || req.user.id;
+
+    const enrollment = await courseService.enroll(userId, id);
+
+    return res.status(201).json({
+      success: true,
+      message: 'Đăng ký tham gia khóa học thành công!',
+      data: enrollment
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Lấy danh sách khóa học đã đăng ký của học viên (WBS 3.11)
+ * Method: GET /api/courses/my-courses
+ */
+const getMyCourses = async (req, res, next) => {
+  try {
+    const userId = req.user.userId || req.user.id;
+    const myCourses = await courseService.getMyCourses(userId);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Lấy danh sách khóa học đã ghi danh thành công',
+      data: myCourses
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  getAllCourses,
+  getCourseDetails,
+  createCourse,
+  updateCourse,
+  deleteCourse,
+  bulkDeleteCourses,
+  enrollCourse,
+  getMyCourses
+};

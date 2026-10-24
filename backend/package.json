@@ -1,0 +1,40 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "test": "node tests/auth.test.js && node tests/course.test.js && node tests/lesson.test.js && node tests/vocab.test.js && node tests/exam.test.js && node tests/submission.test.js && node tests/grade.test.js && node tests/discussion.test.js && node tests/notification.test.js",
+    "test:auth": "node tests/auth.test.js",
+    "test:courses": "node tests/course.test.js",
+    "test:lessons": "node tests/lesson.test.js",
+    "test:vocab": "node tests/vocab.test.js",
+    "test:exams": "node tests/exam.test.js",
+    "test:submissions": "node tests/submission.test.js",
+    "test:grades": "node tests/grade.test.js",
+    "test:discussions": "node tests/discussion.test.js",
+    "test:notifications": "node tests/notification.test.js",
+    "db:migrate": "node src/utils/migrateCloudDb.js"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.8",
+    "express": "^5.3.0",
+    "express-validator": "^7.3.2",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "morgan": "^1.12.1",
+    "multer": "^2.4.0",
+    "mysql2": "^3.24.6",
+    "nodemailer": "^10.1.7",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
