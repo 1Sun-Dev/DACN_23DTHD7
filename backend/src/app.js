@@ -66,6 +66,16 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // 4. Route kiểm tra trạng thái hoạt động của hệ thống
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Chào mừng bạn đến với Website Học Tiếng Anh API (English Learning Platform)',
+    healthCheck: '/api/health',
+    timestamp: new Date().toISOString(),
+    environment: process.env.NODE_ENV || 'development'
+  });
+});
+
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     success: true,
