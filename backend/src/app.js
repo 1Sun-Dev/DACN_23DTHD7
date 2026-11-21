@@ -13,6 +13,7 @@ const submissionRoutes = require('./routes/submissionRoutes');
 const gradeRoutes = require('./routes/gradeRoutes');
 const discussionRoutes = require('./routes/discussionRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const profileRoutes = require('./routes/profileRoutes');
 const { errorHandler, notFoundHandler } = require('./middlewares/errorHandler');
 
 const app = express();
@@ -43,9 +44,10 @@ app.use(cors({
     // Cho phép các request không có header origin (ví dụ curl, Postman, server-to-server)
     if (!origin) return callback(null, true);
 
-    // Cho phép nếu nằm trong danh sách whitelist hoặc là domain của Vercel (*.vercel.app)
+    // Cho phép nếu nằm trong danh sách whitelist hoặc là domain của Vercel (*.vercel.app) hoặc localhost bất kỳ port nào
     const isVercelDomain = origin.endsWith('.vercel.app');
-    if (allowedOrigins.includes(origin) || isVercelDomain) {
+    const isLocalhost = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    if (allowedOrigins.includes(origin) || isVercelDomain || isLocalhost) {
       return callback(null, true);
     }
 
@@ -98,6 +100,7 @@ app.use('/api/grades', gradeRoutes);
 app.use('/api', discussionRoutes);
 app.use('/api/discussions', discussionRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/profile', profileRoutes);
 
 // 6. Bắt route không tồn tại (404)
 app.use(notFoundHandler);

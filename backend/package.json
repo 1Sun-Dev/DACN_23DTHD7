@@ -16,6 +16,7 @@
     "test:grades": "node tests/grade.test.js",
     "test:discussions": "node tests/discussion.test.js",
     "test:notifications": "node tests/notification.test.js",
+    "test:profile": "node tests/profile.test.js",
     "db:migrate": "node src/utils/migrateCloudDb.js"
   },
   "keywords": [],

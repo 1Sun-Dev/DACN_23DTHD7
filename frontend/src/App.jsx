@@ -24,6 +24,8 @@ import LearnerProgressPage from './pages/LearnerProgressPage';
 import GradingWorkspacePage from './pages/teacher/GradingWorkspacePage';
 import NotificationsPage from './pages/NotificationsPage';
 import ManageNotificationsPage from './pages/admin/ManageNotificationsPage';
+import AdminDashboardPage from './pages/admin/AdminDashboardPage';
+import ProfilePage from './pages/ProfilePage';
 
 function App() {
   return (
@@ -88,9 +90,29 @@ function App() {
           />
 
           <Route
-            path="/admin/courses"
+            path="/profile"
             element={
               <ProtectedRoute>
+                <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Admin Dashboard & Management Routes */}
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
+                <AdminDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
+
+          <Route
+            path="/admin/courses"
+            element={
+              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
                 <ManageCoursesPage />
               </ProtectedRoute>
             }
@@ -99,7 +121,7 @@ function App() {
           <Route
             path="/admin/courses/:courseId/lessons"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
                 <ManageLessonsPage />
               </ProtectedRoute>
             }
@@ -126,7 +148,7 @@ function App() {
           <Route
             path="/admin/vocabularies"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
                 <ManageVocabPage />
               </ProtectedRoute>
             }
@@ -153,7 +175,7 @@ function App() {
           <Route
             path="/admin/exams"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
                 <ManageExamsPage />
               </ProtectedRoute>
             }
@@ -189,7 +211,7 @@ function App() {
           <Route
             path="/admin/grades"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
                 <GradingWorkspacePage />
               </ProtectedRoute>
             }
@@ -207,7 +229,7 @@ function App() {
           <Route
             path="/admin/notifications"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
                 <ManageNotificationsPage />
               </ProtectedRoute>
             }

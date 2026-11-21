@@ -8,9 +8,11 @@ import {
   Sparkles,
   ArrowRight,
   GraduationCap,
-  FileQuestion
+  FileQuestion,
+  LayoutDashboard
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import useAuth from '../hooks/useAuth';
 
 const DashboardPage = () => {
@@ -36,6 +38,19 @@ const DashboardPage = () => {
               Bạn đang đăng nhập vào hệ thống học tiếng Anh trực tuyến với vai trò{' '}
               <span className="font-semibold text-white uppercase tracking-wider">{user?.role}</span>.
             </p>
+
+            {['Admin', 'Teacher'].includes(user?.role) && (
+              <div className="pt-3">
+                <Link
+                  to="/admin"
+                  className="inline-flex items-center space-x-2 px-4 py-2 bg-white text-indigo-700 hover:bg-indigo-50 font-bold rounded-xl text-sm shadow-md transition hover:scale-102"
+                >
+                  <LayoutDashboard className="w-4 h-4" />
+                  <span>Vào Bảng Điều Khiển Quản Trị (Admin Dashboard)</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            )}
           </div>
 
           <div className="hidden lg:block absolute right-8 bottom-4 opacity-15">
@@ -188,6 +203,7 @@ const DashboardPage = () => {
           <span className="font-mono">User ID: #{user?.id}</span>
         </div>
       </main>
+      <Footer />
     </div>
   );
 };

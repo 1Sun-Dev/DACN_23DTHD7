@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { BookMarked, BookOpen, ArrowRight, Loader2, Award } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import courseService from '../services/courseService';
 
 const MyCoursesPage = () => {
@@ -138,6 +139,7 @@ const MyCoursesPage = () => {
           </div>
         )}
       </main>
+      <Footer />
     </div>
   );
 };

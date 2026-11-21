@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, BookOpen, Layers, ArrowRight, Loader2, Sparkles, Filter } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import courseService from '../services/courseService';
 
 const LEVELS = ['Tất cả', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'TOEIC', 'IELTS'];
@@ -284,6 +285,7 @@ const CoursesPage = () => {
           </div>
         )}
       </main>
+      <Footer />
     </div>
   );
 };

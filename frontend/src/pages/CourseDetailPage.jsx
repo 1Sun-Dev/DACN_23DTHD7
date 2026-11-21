@@ -16,6 +16,7 @@ import {
   PlayCircle
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import courseService from '../services/courseService';
 import useAuth from '../hooks/useAuth';
 
@@ -341,6 +342,7 @@ const CourseDetailPage = () => {
           )}
         </div>
       </main>
+      <Footer />
     </div>
   );
 };

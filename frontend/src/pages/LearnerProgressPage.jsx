@@ -30,6 +30,7 @@ import {
 } from 'recharts';
 import { jsPDF } from 'jspdf';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import gradeService from '../services/gradeService';
 import useAuth from '../hooks/useAuth';
 
@@ -514,6 +515,7 @@ const LearnerProgressPage = () => {
           </>
         )}
       </main>
+      <Footer />
 
       {/* MODAL XEM TRƯỚC VÀ XUẤT CHỨNG CHỈ (PDF EXPORT MODAL) */}
       {certModal && (

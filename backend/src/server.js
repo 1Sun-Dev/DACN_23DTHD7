@@ -18,6 +18,7 @@ const ensureUploadDirs = () => {
     'vocab-audio',
     'speaking-submissions',
     'discussions',
+    'avatars',
     'temp'
   ];
 

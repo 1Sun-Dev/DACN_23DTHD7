@@ -13,6 +13,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import vocabService from '../services/vocabService';
 import courseService from '../services/courseService';
 import useAuth from '../hooks/useAuth';
@@ -344,6 +345,7 @@ const VocabularyLookupPage = () => {
           </div>
         )}
       </main>
+      <Footer />
     </div>
   );
 };

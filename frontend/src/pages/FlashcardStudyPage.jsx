@@ -16,6 +16,7 @@ import {
   Loader2
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import vocabService from '../services/vocabService';
 import courseService from '../services/courseService';
 import { playPronunciation, getFullMediaUrl } from '../utils/audioUtils';
@@ -512,6 +513,7 @@ const FlashcardStudyPage = () => {
           </div>
         )}
       </main>
+      <Footer />
     </div>
   );
 };

@@ -16,6 +16,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import notificationService from '../services/notificationService';
 
 const formatDateTime = (dateString) => {
@@ -469,6 +470,7 @@ const NotificationsPage = () => {
           )}
         </div>
       </main>
+      <Footer />
     </div>
   );
 };

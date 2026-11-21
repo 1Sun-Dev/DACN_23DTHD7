@@ -19,6 +19,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import submissionService from '../services/submissionService';
 import useAuth from '../hooks/useAuth';
 import { getFullMediaUrl } from '../utils/audioUtils';
@@ -452,6 +453,7 @@ const SubmissionsListPage = () => {
           )}
         </div>
       </main>
+      <Footer />
 
       {/* MODAL XEM CHI TIẾT BÀI NỘP */}
       {detailSubmission && (

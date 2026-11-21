@@ -11,7 +11,8 @@ const directories = {
   vocabAudio: path.join(__dirname, '../../uploads/vocab-audio'),
   temp: path.join(__dirname, '../../uploads/temp'),
   speakingSubmissions: path.join(__dirname, '../../uploads/speaking-submissions'),
-  discussions: path.join(__dirname, '../../uploads/discussions')
+  discussions: path.join(__dirname, '../../uploads/discussions'),
+  avatars: path.join(__dirname, '../../uploads/avatars')
 };
 
 Object.values(directories).forEach((dir) => {
@@ -283,6 +284,44 @@ const uploadDiscussionAttachment = multer({
   }
 });
 
+// 7. Cấu hình upload ảnh đại diện Avatar người dùng (WBS 2.5)
+const avatarStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, directories.avatars);
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const userId = req.user?.userId || req.user?.id || 'user';
+    const timestamp = Date.now();
+    cb(null, `avatar-${userId}-${timestamp}${ext}`);
+  }
+});
+
+const avatarFilter = (req, file, cb) => {
+  const allowedExts = ['.jpg', '.jpeg', '.png', '.webp'];
+  const ext = path.extname(file.originalname).toLowerCase();
+  const allowedMimeTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+
+  const mimeMatch = allowedMimeTypes.includes(file.mimetype) || file.mimetype.startsWith('image/');
+  const extMatch = allowedExts.includes(ext);
+
+  if (mimeMatch && extMatch) {
+    return cb(null, true);
+  }
+
+  const error = new Error('Chỉ cho phép tải lên file ảnh định dạng: JPG, JPEG, PNG, WEBP!');
+  error.statusCode = 400;
+  return cb(error, false);
+};
+
+const uploadAvatar = multer({
+  storage: avatarStorage,
+  fileFilter: avatarFilter,
+  limits: {
+    fileSize: 3 * 1024 * 1024 // Giới hạn 3MB theo yêu cầu
+  }
+});
+
 module.exports = {
   directories,
   uploadThumbnail,
@@ -290,5 +329,6 @@ module.exports = {
   uploadVocabFiles,
   uploadExcelFile,
   uploadSpeakingSubmission,
-  uploadDiscussionAttachment
+  uploadDiscussionAttachment,
+  uploadAvatar
 };

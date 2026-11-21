@@ -14,6 +14,7 @@ import {
   Loader2
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import examService from '../services/examService';
 import { getFullMediaUrl } from '../utils/audioUtils';
 
@@ -437,6 +438,7 @@ const ExamResultPage = () => {
           </div>
         </div>
       </main>
+      <Footer />
     </div>
   );
 };

@@ -264,9 +264,18 @@ const submissionService = {
     }
 
     await submissionModel.updateSubmission(id, {
-      score: numScore,
-      feedback: feedback ? feedback.trim() : '',
       status: 'graded'
+    });
+
+    const gradeModel = require('../models/gradeModel');
+    await gradeModel.createOrUpdateGrade({
+      submissionId: Number(id),
+      graderId: Number(user.userId || user.id),
+      grammarScore: numScore,
+      vocabularyScore: numScore,
+      fluencyCoherenceScore: numScore,
+      totalScore: numScore,
+      teacherFeedback: feedback ? feedback.trim() : ''
     });
 
     return await submissionModel.findSubmissionById(id);

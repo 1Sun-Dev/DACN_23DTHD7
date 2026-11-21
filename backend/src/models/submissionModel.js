@@ -66,7 +66,7 @@ const submissionModel = {
     const [countRows] = await pool.query(countSql, params);
     const total = countRows[0]?.total || 0;
 
-    // 2. Lấy dữ liệu phân trang
+    // 2. Lấy dữ liệu phân trang (kết hợp bảng submission_grades để lấy điểm và nhận xét)
     const dataSql = `
       SELECT 
         s.id,
@@ -78,8 +78,8 @@ const submissionModel = {
         s.speaking_audio_url,
         s.audio_duration_seconds,
         s.status,
-        s.score,
-        s.feedback,
+        sg.total_score AS score,
+        sg.teacher_feedback AS feedback,
         s.submitted_at,
         s.updated_at,
         u.username AS learner_name,
@@ -91,6 +91,7 @@ const submissionModel = {
       JOIN users u ON s.user_id = u.id
       JOIN exercises e ON s.exercise_id = e.id
       LEFT JOIN courses c ON e.course_id = c.id
+      LEFT JOIN submission_grades sg ON s.id = sg.submission_id
       ${whereClause}
       ORDER BY s.submitted_at DESC
       LIMIT ? OFFSET ?
@@ -108,7 +109,7 @@ const submissionModel = {
   },
 
   /**
-   * Lấy chi tiết 1 bài nộp theo ID
+   * Lấy chi tiết 1 bài nộp theo ID (kèm điểm từ bảng submission_grades)
    */
   async findSubmissionById(id) {
     const sql = `
@@ -122,8 +123,8 @@ const submissionModel = {
         s.speaking_audio_url,
         s.audio_duration_seconds,
         s.status,
-        s.score,
-        s.feedback,
+        sg.total_score AS score,
+        sg.teacher_feedback AS feedback,
         s.submitted_at,
         s.updated_at,
         u.username AS learner_name,
@@ -136,6 +137,7 @@ const submissionModel = {
       JOIN users u ON s.user_id = u.id
       JOIN exercises e ON s.exercise_id = e.id
       LEFT JOIN courses c ON e.course_id = c.id
+      LEFT JOIN submission_grades sg ON s.id = sg.submission_id
       WHERE s.id = ?
     `;
     const [rows] = await pool.query(sql, [id]);
@@ -204,14 +206,6 @@ const submissionModel = {
     if (updateData.status !== undefined) {
       fields.push('status = ?');
       values.push(updateData.status);
-    }
-    if (updateData.score !== undefined) {
-      fields.push('score = ?');
-      values.push(updateData.score);
-    }
-    if (updateData.feedback !== undefined) {
-      fields.push('feedback = ?');
-      values.push(updateData.feedback);
     }
 
     if (fields.length === 0) return false;

@@ -248,9 +248,9 @@ const gradeModel = {
     // Đồng thời cập nhật trạng thái bảng submissions
     await db.query(
       `UPDATE submissions 
-       SET status = 'graded', score = ?, feedback = ?, updated_at = CURRENT_TIMESTAMP 
+       SET status = 'graded', updated_at = CURRENT_TIMESTAMP 
        WHERE id = ?`,
-      [totalScore, teacherFeedback, submissionId]
+      [submissionId]
     );
 
     const gradeId = result.insertId || (await this.findBySubmissionId(submissionId))?.id;
@@ -295,9 +295,9 @@ const gradeModel = {
     // Cập nhật bảng submissions
     await db.query(
       `UPDATE submissions
-       SET score = ?, feedback = ?, updated_at = CURRENT_TIMESTAMP
+       SET updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
-      [totalScore, teacherFeedback, submissionId]
+      [submissionId]
     );
 
     return true;
@@ -316,10 +316,10 @@ const gradeModel = {
     // Xóa khỏi submission_grades
     await db.query('DELETE FROM submission_grades WHERE id = ?', [id]);
 
-    // Chuyển status submissions về 'submitted', đặt score và feedback về null
+    // Chuyển status submissions về 'submitted'
     await db.query(
       `UPDATE submissions
-       SET status = 'submitted', score = NULL, feedback = NULL, updated_at = CURRENT_TIMESTAMP
+       SET status = 'submitted', updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
       [submissionId]
     );

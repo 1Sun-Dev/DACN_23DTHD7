@@ -12,6 +12,7 @@ import {
   BookOpen
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import examService from '../services/examService';
 import useAuth from '../hooks/useAuth';
 
@@ -443,6 +444,7 @@ const ExamsListPage = () => {
           </div>
         )}
       </main>
+      <Footer />
     </div>
   );
 };
