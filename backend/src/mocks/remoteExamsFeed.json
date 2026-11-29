@@ -1,0 +1,142 @@
+[
+  {
+    "source_exam_id": "remote-toeic-p5-2026-01",
+    "title": "Đề luyện tập TOEIC Part 5 - Business & Office (Bộ 01)",
+    "description": "Bộ đề trắc nghiệm ngữ pháp và từ vựng TOEIC Part 5 đồng bộ tự động chủ đề công sở và thương mại.",
+    "exam_type": "mock_toeic",
+    "duration_minutes": 15,
+    "source_url": "http://localhost:5000/api/mock-remote/exams#remote-toeic-p5-2026-01",
+    "questions": [
+      {
+        "question_text": "Ms. Tanaka will review the quarterly budget proposal ------- the board meeting begins at 2:00 P.M.",
+        "toeic_part": "Part5",
+        "options": {
+          "A": "before",
+          "B": "during",
+          "C": "since",
+          "D": "within"
+        },
+        "correct_answer": "A",
+        "explanation_vi": "Cần liên từ chỉ thời gian nối hai mệnh đề: 'before' (trước khi) phù hợp nhất về nghĩa ('trước khi cuộc họp hội đồng bắt đầu'). 'during' và 'within' là giới từ, không đi với mệnh đề."
+      },
+      {
+        "question_text": "All employees are required to submit their travel expense reports ------- by the end of the month.",
+        "toeic_part": "Part5",
+        "options": {
+          "A": "prompt",
+          "B": "promptly",
+          "C": "promptness",
+          "D": "prompted"
+        },
+        "correct_answer": "B",
+        "explanation_vi": "Cần trạng từ 'promptly' (một cách kịp thời/nhanh chóng) để bổ nghĩa cho động từ 'submit'."
+      },
+      {
+        "question_text": "The new software update significantly improved the ------- of our customer support ticketing system.",
+        "toeic_part": "Part5",
+        "options": {
+          "A": "efficient",
+          "B": "efficiently",
+          "C": "efficiency",
+          "D": "efficiencies"
+        },
+        "correct_answer": "C",
+        "explanation_vi": "Sau mạo từ 'the' và trước giới từ 'of' cần một danh từ không đếm được: 'efficiency' (hiệu suất)."
+      },
+      {
+        "question_text": "Because the main conference room is being renovated, the seminar has been ------- to Hall B.",
+        "toeic_part": "Part5",
+        "options": {
+          "A": "relocated",
+          "B": "remained",
+          "C": "resigned",
+          "D": "responded"
+        },
+        "correct_answer": "A",
+        "explanation_vi": "'relocated' (được chuyển địa điểm) hợp nghĩa với ngữ cảnh phòng họp chính đang được sửa chữa nên hội thảo chuyển sang sảnh B."
+      },
+      {
+        "question_text": "Mr. Carter asked ------- to verify the shipping address before dispatching the international order.",
+        "toeic_part": "Part5",
+        "options": {
+          "A": "we",
+          "B": "us",
+          "C": "our",
+          "D": "ourselves"
+        },
+        "correct_answer": "B",
+        "explanation_vi": "Sau động từ 'asked' cần một đại từ tân ngữ 'us' theo cấu trúc 'ask someone to do something'."
+      }
+    ]
+  },
+  {
+    "source_exam_id": "remote-toeic-p5-2026-02",
+    "title": "Đề luyện tập TOEIC Part 5 - Contracts & Marketing (Bộ 02)",
+    "description": "Bộ đề trắc nghiệm ngữ pháp và từ vựng TOEIC Part 5 đồng bộ tự động chủ đề hợp đồng và tiếp thị.",
+    "exam_type": "mock_toeic",
+    "duration_minutes": 15,
+    "source_url": "http://localhost:5000/api/mock-remote/exams#remote-toeic-p5-2026-02",
+    "questions": [
+      {
+        "question_text": "The marketing team is confident that the upcoming campaign will ------- a substantial increase in online sales.",
+        "toeic_part": "Part5",
+        "options": {
+          "A": "generate",
+          "B": "generates",
+          "C": "generating",
+          "D": "generated"
+        },
+        "correct_answer": "A",
+        "explanation_vi": "Sau động từ khuyết thiếu 'will' cần động từ nguyên mẫu không 'to': 'generate' (tạo ra)."
+      },
+      {
+        "question_text": "------- the heavy rain, the outdoor product launch event attracted more than three hundred attendees.",
+        "toeic_part": "Part5",
+        "options": {
+          "A": "Although",
+          "B": "Despite",
+          "C": "Even",
+          "D": "Whereas"
+        },
+        "correct_answer": "B",
+        "explanation_vi": "Trước cụm danh từ 'the heavy rain' cần giới từ chỉ sự nhượng bộ 'Despite' (mặc dù). 'Although' và 'Whereas' đi với mệnh đề."
+      },
+      {
+        "question_text": "Under the terms of the revised contract, payment must be made ------- thirty days of receiving the invoice.",
+        "toeic_part": "Part5",
+        "options": {
+          "A": "among",
+          "B": "between",
+          "C": "within",
+          "D": "except"
+        },
+        "correct_answer": "C",
+        "explanation_vi": "'within thirty days' nghĩa là 'trong vòng 30 ngày', cụm giới từ cố định trong hợp đồng thương mại."
+      },
+      {
+        "question_text": "Customers who sign up for the annual subscription are eligible for a ------- twenty-percent discount.",
+        "toeic_part": "Part5",
+        "options": {
+          "A": "special",
+          "B": "specially",
+          "C": "specialize",
+          "D": "specialty"
+        },
+        "correct_answer": "A",
+        "explanation_vi": "Trước cụm danh từ 'twenty-percent discount' cần tính từ 'special' (đặc biệt) để bổ nghĩa."
+      },
+      {
+        "question_text": "Neither the regional manager nor the sales representatives ------- informed about the policy change yet.",
+        "toeic_part": "Part5",
+        "options": {
+          "A": "was",
+          "B": "has been",
+          "C": "have been",
+          "D": "is being"
+        },
+        "correct_answer": "C",
+        "explanation_vi": "Với cấu trúc 'Neither A nor B', động từ chia theo chủ ngữ gần nhất là 'the sales representatives' (số nhiều) nên dùng 'have been'."
+      }
+    ]
+  }
+]

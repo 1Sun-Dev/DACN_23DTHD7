@@ -316,7 +316,7 @@ const examModel = {
    * Rút trích câu hỏi ngẫu nhiên từ ngân hàng câu hỏi (WBS 7.3.4)
    */
   async getRandomQuestions({ toeicPart, count, excludeIds = [] }) {
-    let sql = 'SELECT id FROM questions WHERE 1=1';
+    let sql = "SELECT id FROM questions WHERE ai_review_status = 'approved'";
     const params = [];
 
     if (toeicPart && toeicPart !== 'All') {
@@ -629,8 +629,19 @@ const examModel = {
       imageUrl,
       correctAnswer,
       explanationVi,
-      isAiGenerated = false
+      isAiGenerated = false,
+      cefrLevel = null,
+      topic = null,
+      aiReviewStatus = 'approved',
+      rawAiJson = null
     } = questionData;
+
+    const serializedRawAiJson =
+      rawAiJson === null || rawAiJson === undefined
+        ? null
+        : typeof rawAiJson === 'string'
+          ? rawAiJson
+          : JSON.stringify(rawAiJson);
 
     const connection = await pool.getConnection();
     try {
@@ -646,8 +657,12 @@ const examModel = {
           image_url,
           correct_answer,
           explanation_vi,
-          is_ai_generated
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          is_ai_generated,
+          cefr_level,
+          topic,
+          ai_review_status,
+          raw_ai_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
 
       const [res] = await connection.query(sql, [
@@ -659,7 +674,11 @@ const examModel = {
         imageUrl || null,
         correctAnswer.trim().toUpperCase(),
         explanationVi ? explanationVi.trim() : null,
-        isAiGenerated ? 1 : 0
+        isAiGenerated ? 1 : 0,
+        cefrLevel || null,
+        topic ? topic.trim() : null,
+        aiReviewStatus || 'approved',
+        serializedRawAiJson
       ]);
 
       const questionId = res.insertId;

@@ -1,6 +1,0 @@
-tôi muốn chỉnh sửa một số thứ ở phần fontend
-
- tôi muốn gom các chức năng chỉnh sửa trên phần tab header, thành một menu nhỏ, ví dụ khi tôi trỏ vào avatar thì sẽ hiện ra menu các chức năng đó (lưu ý chỉ các chức năng chỉnh sửa của giáo viên thôi)
- làm luôn một dashboard admin luôn
- chỉnh lại các font chữ, và các bố trí, khi zoom thì phải zoom các chữ, ngược lại khi thu nhỏ thì cũng như vậy, 
- khi tôi nhấn vào logo thì phải load lại trang home

@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const fs = require('fs');
 const path = require('path');
 
 const authRoutes = require('./routes/authRoutes');
@@ -9,6 +10,7 @@ const courseRoutes = require('./routes/courseRoutes');
 const lessonRoutes = require('./routes/lessonRoutes');
 const vocabRoutes = require('./routes/vocabRoutes');
 const examRoutes = require('./routes/examRoutes');
+const examSyncRoutes = require('./routes/examSyncRoutes');
 const submissionRoutes = require('./routes/submissionRoutes');
 const gradeRoutes = require('./routes/gradeRoutes');
 const discussionRoutes = require('./routes/discussionRoutes');
@@ -87,6 +89,17 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Route công khai tạm thời giả lập nguồn đề thi từ xa để test Auto-Sync Exam
+app.get('/api/mock-remote/exams', (req, res, next) => {
+  try {
+    const feedPath = path.join(__dirname, 'mocks/remoteExamsFeed.json');
+    const feedData = JSON.parse(fs.readFileSync(feedPath, 'utf-8'));
+    return res.status(200).json(feedData);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // 5. Đăng ký các Route nghiệp vụ với tiền tố /api
 app.use('/api', authRoutes);
 app.use('/api/auth', authRoutes);
@@ -95,6 +108,7 @@ app.use('/api/lessons', lessonRoutes);
 app.use('/api', lessonRoutes);
 app.use('/api/vocabularies', vocabRoutes);
 app.use('/api/exams', examRoutes);
+app.use('/api/exam-sync', examSyncRoutes);
 app.use('/api/submissions', submissionRoutes);
 app.use('/api/grades', gradeRoutes);
 app.use('/api', discussionRoutes);

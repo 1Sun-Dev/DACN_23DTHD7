@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AI Generated TOEIC Question",
+  "description": "Cấu trúc đầu ra chuẩn hóa (Structured Output) cho câu hỏi trắc nghiệm tiếng Anh do AI (Qwen-2.5-3B) sinh ra, khớp 1-1 với bảng questions và question_options.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "question_text",
+    "toeic_part",
+    "cefr_level",
+    "topic",
+    "options",
+    "correct_answer",
+    "explanation_vi"
+  ],
+  "properties": {
+    "question_text": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Nội dung câu hỏi hoặc đoạn văn tiếng Anh (ánh xạ tới questions.question_text)"
+    },
+    "toeic_part": {
+      "type": "string",
+      "enum": ["Part1", "Part2", "Part3", "Part4", "Part5", "Part6", "Part7", "General"],
+      "description": "Phần thi TOEIC tương ứng (ánh xạ tới questions.toeic_part)"
+    },
+    "cefr_level": {
+      "type": "string",
+      "enum": ["A1", "A2", "B1", "B2", "C1", "C2"],
+      "description": "Trình độ CEFR của câu hỏi (ánh xạ tới questions.cefr_level)"
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150,
+      "description": "Chủ đề ngữ pháp hoặc từ vựng (ánh xạ tới questions.topic)"
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["A", "B", "C", "D"],
+      "description": "4 phương án trả lời trắc nghiệm (ánh xạ tới question_options)",
+      "properties": {
+        "A": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nội dung phương án A"
+        },
+        "B": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nội dung phương án B"
+        },
+        "C": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nội dung phương án C"
+        },
+        "D": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nội dung phương án D"
+        }
+      }
+    },
+    "correct_answer": {
+      "type": "string",
+      "enum": ["A", "B", "C", "D"],
+      "description": "Đáp án đúng (ánh xạ tới questions.correct_answer và question_options.is_correct)"
+    },
+    "explanation_vi": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Giải thích chi tiết ngữ pháp, từ vựng và dịch nghĩa bằng tiếng Việt (ánh xạ tới questions.explanation_vi)"
+    }
+  }
+}
