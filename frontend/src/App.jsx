@@ -25,6 +25,8 @@ import GradingWorkspacePage from './pages/teacher/GradingWorkspacePage';
 import NotificationsPage from './pages/NotificationsPage';
 import ManageNotificationsPage from './pages/admin/ManageNotificationsPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
+import AiQuestionManager from './pages/admin/AiQuestionManager';
+import ExamSyncManager from './pages/admin/ExamSyncManager';
 import ProfilePage from './pages/ProfilePage';
 
 function App() {
@@ -177,6 +179,24 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
                 <ManageExamsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin/ai-questions"
+            element={
+              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
+                <AiQuestionManager />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin/exam-sync"
+            element={
+              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
+                <ExamSyncManager />
               </ProtectedRoute>
             }
           />

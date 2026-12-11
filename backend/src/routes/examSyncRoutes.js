@@ -3,20 +3,30 @@ const router = express.Router();
 const examSyncController = require('../controllers/examSyncController');
 const { verifyToken, authorizeRoles } = require('../middlewares/authMiddleware');
 
-// Kích hoạt kiểm tra & tải đề thi thủ công (Admin, Teacher)
-router.post(
-  '/trigger',
-  verifyToken,
-  authorizeRoles('Admin', 'Teacher'),
-  examSyncController.triggerSync
-);
+// Toàn bộ chức năng đồng bộ đề thi dành cho Admin & Teacher
+router.use(verifyToken, authorizeRoles('Admin', 'Teacher'));
 
-// Lấy lịch sử các lần kiểm tra & đồng bộ đề thi (Admin, Teacher)
-router.get(
-  '/logs',
-  verifyToken,
-  authorizeRoles('Admin', 'Teacher'),
-  examSyncController.getLogs
-);
+// Chặn id không phải số nguyên dương trước khi vào controller
+router.param('id', (req, res, next, id) => {
+  if (!/^\d+$/.test(id)) {
+    return res.status(400).json({ success: false, message: 'ID đề thi không hợp lệ' });
+  }
+  return next();
+});
+
+// Nhập đề
+router.post('/trigger', examSyncController.triggerSync); // feed JSON từ EXAM_SOURCE_URL
+router.post('/import', examSyncController.importFeed); // body = ExamFeed JSON
+
+// Lịch sử
+router.get('/logs', examSyncController.getLogs);
+
+// Quản lý đề đồng bộ (nháp / xuất bản / thay đổi nguồn)
+router.get('/exams', examSyncController.listSyncedExams);
+router.get('/exams/:id', examSyncController.getSyncedExam);
+router.post('/exams/:id/publish', examSyncController.publishSyncedExam);
+router.post('/exams/:id/unpublish', examSyncController.unpublishSyncedExam);
+router.post('/exams/:id/dismiss-change', examSyncController.dismissSourceChange);
+router.delete('/exams/:id', examSyncController.deleteSyncedExam);
 
 module.exports = router;

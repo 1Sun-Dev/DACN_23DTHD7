@@ -21,7 +21,9 @@ import {
   ShieldCheck,
   GraduationCap,
   UserCheck,
-  User
+  User,
+  Bot,
+  CloudDownload
 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import NotificationBell from './NotificationBell';
@@ -395,6 +397,36 @@ const Navbar = () => {
                             <span className="text-[11px] text-slate-400">Gửi thông báo &amp; lịch nhắc học</span>
                           </div>
                         </Link>
+
+                        {/* Sinh & Duyệt Câu hỏi AI */}
+                        <Link
+                          to="/admin/ai-questions"
+                          onClick={() => setIsAvatarMenuOpen(false)}
+                          className="flex items-center px-4 py-2 text-sm text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition group"
+                        >
+                          <div className="p-1.5 bg-indigo-100/70 text-indigo-600 rounded-lg mr-3 group-hover:bg-indigo-600 group-hover:text-white transition">
+                            <Bot className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <span className="font-medium block leading-tight">Câu hỏi AI (Ollama)</span>
+                            <span className="text-[11px] text-slate-400">Sinh &amp; duyệt câu hỏi Qwen-2.5</span>
+                          </div>
+                        </Link>
+
+                        {/* Đồng bộ Đề thi Tự động */}
+                        <Link
+                          to="/admin/exam-sync"
+                          onClick={() => setIsAvatarMenuOpen(false)}
+                          className="flex items-center px-4 py-2 text-sm text-slate-700 hover:bg-sky-50 hover:text-sky-600 transition group"
+                        >
+                          <div className="p-1.5 bg-sky-100/70 text-sky-600 rounded-lg mr-3 group-hover:bg-sky-600 group-hover:text-white transition">
+                            <CloudDownload className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <span className="font-medium block leading-tight">Đồng bộ Đề thi</span>
+                            <span className="text-[11px] text-slate-400">Auto-Sync &amp; lịch sử đồng bộ</span>
+                          </div>
+                        </Link>
                       </div>
                     )}
 
@@ -618,6 +650,22 @@ const Navbar = () => {
                   >
                     <Bell className="w-4 h-4 text-rose-600" />
                     <span>QL Thông báo</span>
+                  </Link>
+                  <Link
+                    to="/admin/ai-questions"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
+                  >
+                    <Bot className="w-4 h-4 text-indigo-600" />
+                    <span>Câu hỏi AI (Ollama)</span>
+                  </Link>
+                  <Link
+                    to="/admin/exam-sync"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
+                  >
+                    <CloudDownload className="w-4 h-4 text-sky-600" />
+                    <span>Đồng bộ Đề thi</span>
                   </Link>
                 </div>
               )}

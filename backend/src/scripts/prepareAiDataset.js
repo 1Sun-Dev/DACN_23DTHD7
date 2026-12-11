@@ -75,6 +75,8 @@ const fetchQuestionsFromMysql = async () => {
     FROM questions
     WHERE ai_review_status = 'approved'
       AND question_type = 'multiple_choice'
+      -- Không đưa câu crawl từ nguồn ngoài vào dữ liệu train (study4 robots.txt: ai-train=no)
+      AND origin <> 'crawler'
     ORDER BY id ASC
   `);
 

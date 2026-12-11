@@ -11,6 +11,7 @@ const lessonRoutes = require('./routes/lessonRoutes');
 const vocabRoutes = require('./routes/vocabRoutes');
 const examRoutes = require('./routes/examRoutes');
 const examSyncRoutes = require('./routes/examSyncRoutes');
+const aiQuestionRoutes = require('./routes/aiQuestionRoutes');
 const submissionRoutes = require('./routes/submissionRoutes');
 const gradeRoutes = require('./routes/gradeRoutes');
 const discussionRoutes = require('./routes/discussionRoutes');
@@ -63,6 +64,8 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 // 2. Parser Body
+// Đề full test (200 câu + đoạn văn) vượt giới hạn mặc định 100kb -> nới riêng cho endpoint nhập đề
+app.use('/api/exam-sync/import', express.json({ limit: '10mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -109,6 +112,7 @@ app.use('/api', lessonRoutes);
 app.use('/api/vocabularies', vocabRoutes);
 app.use('/api/exams', examRoutes);
 app.use('/api/exam-sync', examSyncRoutes);
+app.use('/api/ai-questions', aiQuestionRoutes);
 app.use('/api/submissions', submissionRoutes);
 app.use('/api/grades', gradeRoutes);
 app.use('/api', discussionRoutes);

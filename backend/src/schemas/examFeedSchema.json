@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Exam Feed",
+  "description": "Định dạng trung gian của một đề thi đồng bộ từ nguồn ngoài (crawler study4, upload HTML, feed JSON). Kiểm định chi tiết bằng backend/src/utils/examFeedValidator.js. Xem docs/plans/exam-crawler-study4.md mục 5.",
+  "type": "object",
+  "required": ["source_exam_id", "title", "groups"],
+  "properties": {
+    "source": { "type": "string", "maxLength": 50 },
+    "source_exam_id": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "source_url": { "type": ["string", "null"], "maxLength": 500 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 150 },
+    "description": { "type": ["string", "null"] },
+    "exam_type": {
+      "type": "string",
+      "enum": ["placement_test", "mock_toeic", "course_final"],
+      "default": "mock_toeic"
+    },
+    "duration_minutes": { "type": "integer", "minimum": 1, "maximum": 300, "default": 120 },
+    "audio_url": { "type": ["string", "null"], "maxLength": 500 },
+    "groups": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/group" }
+    },
+    "questions": {
+      "description": "Định dạng cũ (chỉ câu đơn): được tự chuyển thành mỗi câu một group.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/question" }
+    }
+  },
+  "definitions": {
+    "toeicPart": {
+      "type": "string",
+      "enum": ["Part1", "Part2", "Part3", "Part4", "Part5", "Part6", "Part7", "General"]
+    },
+    "group": {
+      "type": "object",
+      "required": ["toeic_part", "questions"],
+      "properties": {
+        "ref": { "type": ["string", "null"], "maxLength": 100 },
+        "toeic_part": { "$ref": "#/definitions/toeicPart" },
+        "passage_html": { "type": ["string", "null"] },
+        "audio_url": { "type": ["string", "null"], "maxLength": 500 },
+        "image_urls": { "type": "array", "items": { "type": "string" } },
+        "transcript": { "type": ["string", "null"] },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/question" }
+        }
+      }
+    },
+    "question": {
+      "type": "object",
+      "required": ["options", "correct_answer"],
+      "properties": {
+        "question_number": { "type": ["integer", "null"], "minimum": 1, "maximum": 200 },
+        "toeic_part": { "$ref": "#/definitions/toeicPart" },
+        "question_text": { "type": ["string", "null"] },
+        "options": {
+          "type": "object",
+          "description": "Part 2: A, B, C. Các Part khác: A, B, C, D.",
+          "properties": {
+            "A": { "type": "string" },
+            "B": { "type": "string" },
+            "C": { "type": "string" },
+            "D": { "type": "string" }
+          }
+        },
+        "correct_answer": { "type": "string", "enum": ["A", "B", "C", "D"] },
+        "explanation_vi": { "type": ["string", "null"] },
+        "topic": { "type": ["string", "null"], "maxLength": 150 },
+        "cefr_level": { "type": ["string", "null"], "enum": ["A1", "A2", "B1", "B2", "C1", "C2", null] },
+        "transcript": { "type": ["string", "null"] },
+        "audio_url": { "type": ["string", "null"], "maxLength": 500 },
+        "image_url": { "type": ["string", "null"], "maxLength": 500 }
+      }
+    }
+  },
+  "x-business-rules": {
+    "min_valid_ratio": 0.9,
+    "listening_parts_need_audio": ["Part1", "Part2", "Part3", "Part4"],
+    "grouped_parts": ["Part3", "Part4", "Part6", "Part7"],
+    "parts_allowing_empty_option_text": ["Part1", "Part2"],
+    "three_option_parts": ["Part2"]
+  }
+}

@@ -2,7 +2,7 @@ const examModel = require('../models/examModel');
 
 const examService = {
   /**
-   * Lấy danh sách đề thi kèm lọc (WBS 7.2)
+   * Lấy danh sách đề thi kèm lọc 
    */
   async getExams(query = {}, user = null) {
     const page = Math.max(1, parseInt(query.page, 10) || 1);
@@ -24,7 +24,7 @@ const examService = {
   },
 
   /**
-   * Lấy chi tiết đề thi kèm danh sách câu hỏi (WBS 7.2)
+   * Lấy chi tiết đề thi kèm danh sách câu hỏi 
    * Ẩn đáp án đúng nếu học viên đang xem để làm bài
    */
   async getExamById(id, user = null) {

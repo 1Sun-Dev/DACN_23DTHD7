@@ -17,6 +17,9 @@
     "test:discussions": "node tests/discussion.test.js",
     "test:notifications": "node tests/notification.test.js",
     "test:profile": "node tests/profile.test.js",
+    "test:ai": "node tests/aiQuestionValidator.test.js",
+    "test:exam-feed": "node tests/examFeedValidator.test.js",
+    "test:exam-sync": "node tests/examSync.test.js",
     "db:migrate": "node src/utils/migrateCloudDb.js"
   },
   "keywords": [],
@@ -34,7 +37,6 @@
     "morgan": "^1.12.1",
     "multer": "^2.4.0",
     "mysql2": "^3.24.6",
-    "node-cron": "^4.6.0",
     "nodemailer": "^10.1.7",
     "xlsx": "^0.18.5"
   },

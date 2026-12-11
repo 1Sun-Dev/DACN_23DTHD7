@@ -138,5 +138,104 @@
         "explanation_vi": "Với cấu trúc 'Neither A nor B', động từ chia theo chủ ngữ gần nhất là 'the sales representatives' (số nhiều) nên dùng 'have been'."
       }
     ]
+  },
+  {
+    "source": "mock-remote",
+    "source_exam_id": "remote-toeic-p67-2026-01",
+    "source_url": "http://localhost:5000/api/mock-remote/exams#remote-toeic-p67-2026-01",
+    "title": "Đề luyện tập TOEIC Part 6 & 7 - Văn bản công sở (Bộ 01)",
+    "description": "Đề mẫu định dạng nhóm câu hỏi (groups) dùng chung đoạn văn, phục vụ kiểm thử đồng bộ đủ 7 Part.",
+    "exam_type": "mock_toeic",
+    "duration_minutes": 20,
+    "groups": [
+      {
+        "ref": "p6-131-134",
+        "toeic_part": "Part6",
+        "passage_html": "<p><strong>To:</strong> All employees<br><strong>Subject:</strong> Parking lot repairs</p><p>Starting next Monday, the north parking lot will be closed for resurfacing. The work is expected to ---131--- about two weeks. During this period, employees are asked to use the visitor lot on Elm Street. ---132---. Shuttle buses will run every fifteen minutes between the visitor lot and the main entrance. We ---133--- your patience while the repairs are completed. Please contact the facilities office ---134--- you have any questions.</p>",
+        "questions": [
+          {
+            "question_number": 131,
+            "options": {
+              "A": "last",
+              "B": "lasting",
+              "C": "lasted",
+              "D": "lastly"
+            },
+            "correct_answer": "A",
+            "explanation_vi": "Sau 'be expected to' cần động từ nguyên mẫu: 'last' (kéo dài).",
+            "topic": "[Grammar] Động từ nguyên mẫu có to"
+          },
+          {
+            "question_number": 132,
+            "options": {
+              "A": "The lot was built ten years ago.",
+              "B": "Parking there will be free of charge.",
+              "C": "Our cafeteria menu has changed.",
+              "D": "The meeting has been postponed."
+            },
+            "correct_answer": "B",
+            "explanation_vi": "Câu điền phải nói tiếp về bãi đỗ xe thay thế: 'Đỗ xe ở đó sẽ miễn phí.'",
+            "topic": "[Part 6] Câu hỏi điền câu vào đoạn văn"
+          },
+          {
+            "question_number": 133,
+            "options": {
+              "A": "appreciate",
+              "B": "appreciation",
+              "C": "appreciative",
+              "D": "appreciatively"
+            },
+            "correct_answer": "A",
+            "explanation_vi": "Sau chủ ngữ 'We' cần động từ chia thì hiện tại: 'appreciate'.",
+            "topic": "[Part 6] Câu hỏi từ loại"
+          },
+          {
+            "question_number": 134,
+            "options": {
+              "A": "if",
+              "B": "unless",
+              "C": "despite",
+              "D": "so"
+            },
+            "correct_answer": "A",
+            "explanation_vi": "'if' (nếu) nối mệnh đề điều kiện hợp nghĩa: liên hệ nếu có câu hỏi.",
+            "topic": "[Grammar] Liên từ"
+          }
+        ]
+      },
+      {
+        "ref": "p7-147-148",
+        "toeic_part": "Part7",
+        "passage_html": "<p><strong>Greenfield Bakery – Now Hiring</strong></p><p>We are looking for an early-morning baker to join our team. Shifts begin at 4:00 A.M., Tuesday through Saturday. Previous experience is preferred but not required; full training will be provided. Applicants should send a résumé to jobs@greenfieldbakery.example by March 15.</p>",
+        "questions": [
+          {
+            "question_number": 147,
+            "question_text": "What is indicated about the position?",
+            "options": {
+              "A": "It requires a culinary degree.",
+              "B": "It includes training.",
+              "C": "It is a weekend-only job.",
+              "D": "It starts in the afternoon."
+            },
+            "correct_answer": "B",
+            "explanation_vi": "Đoạn văn ghi 'full training will be provided' → công việc có đào tạo.",
+            "topic": "[Part 7] Câu hỏi tìm thông tin"
+          },
+          {
+            "question_number": 148,
+            "question_text": "By when should applicants submit a résumé?",
+            "options": {
+              "A": "March 4",
+              "B": "March 5",
+              "C": "March 15",
+              "D": "March 30"
+            },
+            "correct_answer": "C",
+            "explanation_vi": "Hạn nộp hồ sơ là 'by March 15'.",
+            "topic": "[Part 7] Câu hỏi tìm thông tin"
+          }
+        ]
+      }
+    ]
   }
 ]

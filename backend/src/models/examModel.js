@@ -123,6 +123,8 @@ const examModel = {
         q.toeic_part,
         q.audio_url,
         q.image_url,
+        q.group_id,
+        q.question_number,
         eq.order_index
       `
       : `
@@ -134,6 +136,9 @@ const examModel = {
         q.image_url,
         q.correct_answer,
         q.explanation_vi,
+        q.group_id,
+        q.question_number,
+        q.transcript,
         eq.order_index
       `;
 
@@ -167,9 +172,29 @@ const examModel = {
       optionsMap[opt.question_id].push(opt);
     }
 
+    // Nhóm câu hỏi dùng chung đoạn văn/audio/ảnh (Part 3, 4, 6, 7). Transcript lộ đáp án nên ẩn khi đang làm bài.
+    const groupIds = [...new Set(questions.map((q) => q.group_id).filter(Boolean))];
+    const groupMap = {};
+    if (groupIds.length > 0) {
+      const groupFields = hideAnswers
+        ? 'id, toeic_part, passage_html, audio_url, image_urls'
+        : 'id, toeic_part, passage_html, audio_url, image_urls, transcript';
+      const [groups] = await pool.query(
+        `SELECT ${groupFields} FROM question_groups WHERE id IN (?)`,
+        [groupIds]
+      );
+      for (const g of groups) {
+        groupMap[g.id] = {
+          ...g,
+          image_urls: typeof g.image_urls === 'string' ? JSON.parse(g.image_urls) : g.image_urls || []
+        };
+      }
+    }
+
     return questions.map((q) => ({
       ...q,
-      options: optionsMap[q.id] || []
+      options: optionsMap[q.id] || [],
+      group: q.group_id ? groupMap[q.group_id] || null : null
     }));
   },
 
