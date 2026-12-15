@@ -1,9 +1,22 @@
+const fs = require('fs/promises');
+const path = require('path');
 const axios = require('axios');
 const examSyncModel = require('../models/examSyncModel');
 const { validateExamFeed, computeExamChecksum } = require('../utils/examFeedValidator');
 const { parseStudy4Html } = require('../crawlers/study4/study4Parser');
 
-const DEFAULT_EXAM_SOURCE_URL = 'http://localhost:5000/api/mock-remote/exams';
+// Không cấu hình EXAM_SOURCE_URL -> đọc thẳng feed mẫu trong mã nguồn (không gọi HTTP tới chính
+// server: trên Render cổng không phải 5000 nên gọi localhost:5000 sẽ ECONNREFUSED)
+const BUILTIN_FEED_PATH = path.join(__dirname, '../mocks/remoteExamsFeed.json');
+const BUILTIN_SOURCE = 'builtin:mock-remote';
+
+const loadFeedData = async (targetUrl) => {
+  if (targetUrl === BUILTIN_SOURCE) {
+    return JSON.parse(await fs.readFile(BUILTIN_FEED_PATH, 'utf-8'));
+  }
+  const response = await axios.get(targetUrl, { timeout: 15000 });
+  return response.data;
+};
 const MAX_EXAMS_PER_IMPORT = 20;
 const MAX_DROPPED_IN_LOG = 50;
 
@@ -184,14 +197,13 @@ const examSyncService = {
    * Không nhận URL từ client để tránh SSRF.
    */
   async checkAndSyncExams(ctx = {}) {
-    const targetUrl = process.env.EXAM_SOURCE_URL || DEFAULT_EXAM_SOURCE_URL;
-    const sourceName = hostnameOf(targetUrl) || 'remote-exam-source';
+    const targetUrl = process.env.EXAM_SOURCE_URL?.trim() || BUILTIN_SOURCE;
+    const sourceName = targetUrl === BUILTIN_SOURCE ? 'mock-remote' : hostnameOf(targetUrl) || 'remote-exam-source';
     const startTime = Date.now();
 
     let feeds;
     try {
-      const response = await axios.get(targetUrl, { timeout: 15000 });
-      feeds = extractFeedList(response.data);
+      feeds = extractFeedList(await loadFeedData(targetUrl));
       if (!feeds) throw new Error('Định dạng dữ liệu từ nguồn đề thi không hợp lệ');
     } catch (err) {
       const executionTimeMs = Date.now() - startTime;

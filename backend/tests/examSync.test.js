@@ -229,6 +229,18 @@ const run = async () => {
     assert.strictEqual(again.body.data.status, 'NO_UPDATE');
   });
 
+  test('trigger không cấu hình EXAM_SOURCE_URL -> đọc feed mẫu trực tiếp, không gọi HTTP', async () => {
+    const saved = process.env.EXAM_SOURCE_URL;
+    delete process.env.EXAM_SOURCE_URL;
+    try {
+      const r = await call('POST', '/trigger');
+      assert.strictEqual(r.body.data.status, 'NO_UPDATE', JSON.stringify(r.body.data));
+      assert.strictEqual(r.body.data.sourceUrl, 'builtin:mock-remote');
+    } finally {
+      process.env.EXAM_SOURCE_URL = saved;
+    }
+  });
+
   let study4ExamId;
   test('upload HTML study4 (details + result) -> đề nháp 200 câu, 42 nhóm', async () => {
     const r = await upload([detailsFile, resultFile]);
