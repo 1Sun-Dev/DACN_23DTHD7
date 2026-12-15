@@ -55,6 +55,33 @@ const examSyncController = {
   },
 
   /**
+   * POST /api/exam-sync/upload – multipart: details (bắt buộc), result (tùy chọn) là file .html study4
+   */
+  async uploadStudy4(req, res, next) {
+    try {
+      const detailsFile = req.files?.details?.[0];
+      const resultFile = req.files?.result?.[0];
+      if (!detailsFile) {
+        return res.status(400).json({
+          success: false,
+          message: 'Thiếu file "details" (trang "Đáp án chi tiết" của study4, lưu dạng .html)'
+        });
+      }
+
+      const result = await examSyncService.importFromStudy4Html(
+        {
+          detailsHtml: detailsFile.buffer.toString('utf8'),
+          resultHtml: resultFile ? resultFile.buffer.toString('utf8') : undefined
+        },
+        ctxFrom(req, 'upload')
+      );
+      return sendSyncResult(res, result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  /**
    * GET /api/exam-sync/logs
    */
   async getLogs(req, res, next) {

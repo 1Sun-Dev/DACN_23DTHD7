@@ -968,7 +968,7 @@ const ProfilePage = () => {
                                 </td>
                                 <td className="px-6 py-4 text-center">
                                   <span className="inline-block px-2.5 py-1 bg-emerald-50 text-emerald-700 font-extrabold rounded-lg text-sm border border-emerald-100">
-                                    {Number(att.score).toFixed(1)}
+                                    {Number(att.score)}
                                   </span>
                                 </td>
                                 <td className="px-6 py-4 text-center">

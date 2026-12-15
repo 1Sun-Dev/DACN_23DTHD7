@@ -62,7 +62,7 @@ export const examService = {
   /**
    * Nộp bài thi và nhận kết quả chấm tự động
    * @param {number|string} attemptId
-   * @param {Array<{question_id: number, selected_option: string}>} answers
+   * @param {Array<{questionId: number, selectedAnswer: string}>} answers
    */
   async submitExam(attemptId, answers) {
     const response = await api.post(`/exams/attempts/${attemptId}/submit`, { answers });

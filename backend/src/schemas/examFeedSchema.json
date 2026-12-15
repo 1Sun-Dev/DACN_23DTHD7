@@ -43,6 +43,7 @@
         "audio_url": { "type": ["string", "null"], "maxLength": 500 },
         "image_urls": { "type": "array", "items": { "type": "string" } },
         "transcript": { "type": ["string", "null"] },
+        "translation_vi": { "type": ["string", "null"], "description": "Bản dịch tiếng Việt của đoạn văn (Part 6/7)" },
         "questions": {
           "type": "array",
           "minItems": 1,

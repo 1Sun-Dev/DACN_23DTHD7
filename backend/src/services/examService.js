@@ -1,4 +1,5 @@
 const examModel = require('../models/examModel');
+const { computeToeicScore } = require('../utils/toeicScore');
 
 const examService = {
   /**
@@ -243,16 +244,19 @@ const examService = {
       gradedAnswers.push({
         questionId: q.id,
         selectedAnswer: selected,
-        isCorrect
+        isCorrect,
+        toeic_part: q.toeic_part
       });
     }
 
     // 3. Tính toán điểm số theo loại đề thi
     let score = 0;
+    let toeicScore = null;
     if (totalQuestions > 0) {
       if (attempt.exam_type === 'mock_toeic') {
-        // Thang điểm TOEIC chuẩn (10 - 990 điểm)
-        score = Math.round((correctCount / totalQuestions) * 990);
+        // Thang TOEIC: Listening 5–495 + Reading 5–495 (utils/toeicScore.js)
+        toeicScore = computeToeicScore(gradedAnswers);
+        score = toeicScore.score;
       } else {
         // Thang điểm 100
         score = Math.round((correctCount / totalQuestions) * 100 * 10) / 10;
@@ -295,6 +299,9 @@ const examService = {
     return {
       attemptId: Number(attemptId),
       score,
+      maxScore: toeicScore ? toeicScore.maxScore : 100,
+      listening: toeicScore?.listening || null,
+      reading: toeicScore?.reading || null,
       correctCount,
       totalQuestions,
       recommendedLevel,
@@ -342,8 +349,18 @@ const examService = {
       recommendedCourses = await examModel.findRecommendedCourses(reviewData.attempt.recommended_level);
     }
 
+    // Chi tiết thang điểm để hiển thị (TOEIC: Listening/Reading 5–495; loại khác: thang 100)
+    let scoreDetail = { scale: '100', score: Number(reviewData.attempt.score), maxScore: 100 };
+    if (reviewData.attempt.exam_type === 'mock_toeic') {
+      const toeic = computeToeicScore(
+        reviewData.questions.map((q) => ({ toeic_part: q.toeic_part, isCorrect: q.is_correct }))
+      );
+      scoreDetail = { scale: 'toeic', ...toeic };
+    }
+
     return {
       ...reviewData,
+      scoreDetail,
       recommendedCourses
     };
   },

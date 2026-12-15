@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { User, Mail, Lock, UserPlus, Eye, EyeOff, BookOpen, Loader2 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
+import GoogleSignInButton from '../components/GoogleSignInButton';
+import { showGoogleSignIn } from '../utils/googleSignIn';
 
 const RegisterPage = () => {
   const [formData, setFormData] = useState({
@@ -14,7 +16,8 @@ const RegisterPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { register } = useAuth();
+  const { register, loginWithGoogle } = useAuth();
+  const [googleLoading, setGoogleLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -23,6 +26,19 @@ const RegisterPage = () => {
       ...prev,
       [name]: value,
     }));
+  };
+
+  const handleGoogleCredential = async (credential) => {
+    setGoogleLoading(true);
+    try {
+      const res = await loginWithGoogle(credential);
+      toast.success(res?.message || 'Đăng ký thành công!');
+      navigate('/', { replace: true });
+    } catch (err) {
+      toast.error(err.message || 'Đăng nhập Google thất bại, vui lòng thử lại');
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -68,8 +84,13 @@ const RegisterPage = () => {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="inline-flex p-3 bg-blue-600 text-white rounded-2xl shadow-md mb-3">
-          <BookOpen className="w-8 h-8" />
+        <Link to="/" className="inline-block text-xs font-semibold text-slate-500 hover:text-blue-600 mb-4">
+          &larr; Về trang chủ
+        </Link>
+        <div>
+          <Link to="/" className="inline-flex p-3 bg-blue-600 text-white rounded-2xl shadow-md mb-3" aria-label="Trang chủ English Learn">
+            <BookOpen className="w-8 h-8" />
+          </Link>
         </div>
         <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
           Tạo tài khoản học viên
@@ -81,6 +102,19 @@ const RegisterPage = () => {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-6 shadow-sm border border-slate-200 rounded-2xl sm:px-10">
+          {showGoogleSignIn && (
+            <>
+              <GoogleSignInButton onCredential={handleGoogleCredential} text="signup_with" disabled={googleLoading || isSubmitting} />
+            <div className="relative my-6">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200" />
+              </div>
+              <div className="relative flex justify-center text-xs">
+                <span className="px-2 bg-white text-slate-400">hoặc dùng email</span>
+              </div>
+            </div>
+            </>
+          )}
           <form className="space-y-5" onSubmit={handleSubmit}>
             {/* Username Field */}
             <div>

@@ -219,6 +219,7 @@ const validateExamFeed = (feed) => {
         .map((u) => optionalUrl(u, sourceUrl))
         .filter(Boolean),
       transcript: cleanMultiline(rawGroup.transcript) || null,
+      translation_vi: cleanMultiline(rawGroup.translation_vi) || null,
       questions: []
     };
 
@@ -281,6 +282,7 @@ const computeExamChecksum = (exam) => {
       toeic_part: g.toeic_part,
       passage_html: g.passage_html,
       transcript: g.transcript,
+      translation_vi: g.translation_vi,
       questions: g.questions.map((q) => ({
         question_number: q.question_number,
         question_text: q.question_text,

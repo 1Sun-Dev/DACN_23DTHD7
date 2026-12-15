@@ -114,6 +114,27 @@ const examModel = {
    * Lấy danh sách câu hỏi kèm các lựa chọn (options) trong 1 đề thi.
    * Nếu hideAnswers = true (khi học viên đang làm bài), ẩn correct_answer và explanation_vi để bảo mật.
    */
+  /**
+   * Lấy các nhóm câu (question_groups) của danh sách câu hỏi -> { [groupId]: group }.
+   * hideAnswers = true: bỏ transcript và bản dịch (lộ đáp án khi đang làm bài).
+   */
+  async findGroupsMap(questions, hideAnswers = false) {
+    const groupIds = [...new Set(questions.map((q) => q.group_id).filter(Boolean))];
+    if (groupIds.length === 0) return {};
+    const groupFields = hideAnswers
+      ? 'id, toeic_part, passage_html, audio_url, image_urls'
+      : 'id, toeic_part, passage_html, audio_url, image_urls, transcript, translation_vi';
+    const [groups] = await pool.query(`SELECT ${groupFields} FROM question_groups WHERE id IN (?)`, [groupIds]);
+    const groupMap = {};
+    for (const g of groups) {
+      groupMap[g.id] = {
+        ...g,
+        image_urls: typeof g.image_urls === 'string' ? JSON.parse(g.image_urls) : g.image_urls || []
+      };
+    }
+    return groupMap;
+  },
+
   async findExamQuestions(examId, hideAnswers = false) {
     const selectFields = hideAnswers
       ? `
@@ -173,23 +194,7 @@ const examModel = {
     }
 
     // Nhóm câu hỏi dùng chung đoạn văn/audio/ảnh (Part 3, 4, 6, 7). Transcript lộ đáp án nên ẩn khi đang làm bài.
-    const groupIds = [...new Set(questions.map((q) => q.group_id).filter(Boolean))];
-    const groupMap = {};
-    if (groupIds.length > 0) {
-      const groupFields = hideAnswers
-        ? 'id, toeic_part, passage_html, audio_url, image_urls'
-        : 'id, toeic_part, passage_html, audio_url, image_urls, transcript';
-      const [groups] = await pool.query(
-        `SELECT ${groupFields} FROM question_groups WHERE id IN (?)`,
-        [groupIds]
-      );
-      for (const g of groups) {
-        groupMap[g.id] = {
-          ...g,
-          image_urls: typeof g.image_urls === 'string' ? JSON.parse(g.image_urls) : g.image_urls || []
-        };
-      }
-    }
+    const groupMap = await this.findGroupsMap(questions, hideAnswers);
 
     return questions.map((q) => ({
       ...q,
@@ -540,6 +545,9 @@ const examModel = {
         q.image_url,
         q.correct_answer,
         q.explanation_vi,
+        q.group_id,
+        q.question_number,
+        q.transcript,
         eq.order_index,
         eaa.selected_answer,
         COALESCE(eaa.is_correct, 0) AS is_correct
@@ -573,10 +581,13 @@ const examModel = {
       optionsMap[opt.question_id].push(opt);
     }
 
+    const groupMap = await this.findGroupsMap(questions, false);
+
     const questionsWithDetails = questions.map((q) => ({
       ...q,
       is_correct: Boolean(q.is_correct),
-      options: optionsMap[q.id] || []
+      options: optionsMap[q.id] || [],
+      group: q.group_id ? groupMap[q.group_id] || null : null
     }));
 
     return {

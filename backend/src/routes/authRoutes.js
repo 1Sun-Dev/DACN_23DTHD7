@@ -10,4 +10,7 @@ router.post('/register', authController.register);
 router.post('/auth/login', authController.login);
 router.post('/login', authController.login);
 
+// Đăng nhập / đăng ký bằng tài khoản Google
+router.post('/auth/google', authController.googleLogin);
+
 module.exports = router;

@@ -282,7 +282,7 @@ const ExamsListPage = () => {
                           </td>
                           <td className="p-3 text-slate-500">{formattedDate}</td>
                           <td className="p-3 font-extrabold text-blue-600 text-sm">
-                            {item.score !== null ? `${item.score} điểm` : 'Đang làm'}
+                            {item.score !== null ? `${Number(item.score)} điểm` : 'Đang làm'}
                           </td>
                           <td className="p-3 font-medium text-slate-700">
                             {item.correct_count !== null

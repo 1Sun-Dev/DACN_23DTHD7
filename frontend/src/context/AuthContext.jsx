@@ -59,6 +59,27 @@ export const AuthProvider = ({ children }) => {
   };
 
   /**
+   * Đăng nhập / đăng ký bằng Google
+   * @param {string} credential - ID token từ Google Identity Services
+   */
+  const loginWithGoogle = async (credential) => {
+    setLoading(true);
+    try {
+      const response = await api.post('/auth/google', { credential });
+      const responseData = response.data || response;
+      if (responseData.token && responseData.user) {
+        setToken(responseData.token);
+        setUser(responseData.user);
+        localStorage.setItem('token', responseData.token);
+        localStorage.setItem('user', JSON.stringify(responseData.user));
+      }
+      return response;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /**
    * Đăng ký người dùng mới
    * @param {Object} userData - { username, email, password, role }
    */
@@ -100,6 +121,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: !!token && !!user,
     loading,
     login,
+    loginWithGoogle,
     register,
     logout,
     updateUser,

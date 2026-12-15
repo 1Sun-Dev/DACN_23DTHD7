@@ -7,7 +7,7 @@ const { pool } = require('../config/db');
  */
 const findByEmail = async (email) => {
   const query = `
-    SELECT id, username, email, password_hash, role, avatar_url, is_active, created_at, updated_at
+    SELECT id, username, email, google_id, password_hash, role, avatar_url, is_active, created_at, updated_at
     FROM users
     WHERE email = ?
     LIMIT 1
@@ -42,7 +42,7 @@ const findById = async (id) => {
  * @param {string} [userData.role='Learner']
  * @returns {Promise<Object>} Thông tin người dùng vừa được tạo
  */
-const createUser = async ({ username, email, passwordHash, role = 'Learner' }) => {
+const createUser = async ({ username, email, passwordHash, role = 'Learner', googleId = null, avatarUrl = null }) => {
   const connection = await pool.getConnection();
 
   try {
@@ -51,14 +51,16 @@ const createUser = async ({ username, email, passwordHash, role = 'Learner' }) =
 
     // 1. Thêm bản ghi vào bảng users
     const insertUserQuery = `
-      INSERT INTO users (username, email, password_hash, role)
-      VALUES (?, ?, ?, ?)
+      INSERT INTO users (username, email, password_hash, role, google_id, avatar_url)
+      VALUES (?, ?, ?, ?, ?, ?)
     `;
     const [userResult] = await connection.execute(insertUserQuery, [
       username,
       email,
       passwordHash,
-      role
+      role,
+      googleId,
+      avatarUrl
     ]);
     const userId = userResult.insertId;
 
@@ -90,8 +92,32 @@ const createUser = async ({ username, email, passwordHash, role = 'Learner' }) =
   }
 };
 
+/**
+ * Tìm user theo Google account id (sub)
+ */
+const findByGoogleId = async (googleId) => {
+  const [rows] = await pool.execute(
+    `SELECT id, username, email, google_id, password_hash, role, avatar_url, is_active, created_at, updated_at
+     FROM users WHERE google_id = ? LIMIT 1`,
+    [googleId]
+  );
+  return rows.length > 0 ? rows[0] : null;
+};
+
+/**
+ * Liên kết tài khoản Google vào user đã có (đăng ký bằng email trước đó); điền avatar nếu đang trống
+ */
+const linkGoogleId = async (userId, googleId, avatarUrl = null) => {
+  await pool.execute(
+    `UPDATE users SET google_id = ?, avatar_url = COALESCE(avatar_url, ?) WHERE id = ? AND google_id IS NULL`,
+    [googleId, avatarUrl, userId]
+  );
+};
+
 module.exports = {
   findByEmail,
   findById,
+  findByGoogleId,
+  linkGoogleId,
   createUser
 };

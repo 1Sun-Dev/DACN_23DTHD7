@@ -40,3 +40,7 @@ ai_training/models/
 *.gguf
 __pycache__/
 *.pyc
+
+# File study4 gốc lưu từ trình duyệt (chứa email/token đăng nhập) – chỉ commit bản đã làm sạch study4-*.html
+backend/tests/fixtures/study4/*
+!backend/tests/fixtures/study4/study4-*.html

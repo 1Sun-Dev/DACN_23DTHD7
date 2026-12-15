@@ -1,6 +1,6 @@
 # Kế hoạch: Thu thập & Đồng bộ Đề thi TOEIC tự động (study4.com)
 
-> Trạng thái: **ĐÃ DUYỆT (11/12/2026)** – Giai đoạn A ✅ xong (chưa migrate DB cloud); tiếp theo: Giai đoạn B Đợt 1 (cần HTML mẫu). Các mục ❓ còn lại là dữ liệu cần bạn cung cấp.
+> Trạng thái: **ĐÃ DUYỆT (11/12/2026)** – Giai đoạn A ✅, B ✅ (parser đủ 7 Part), D ✅ (giao diện); chưa migrate DB cloud. Tiếp theo: Giai đoạn C (crawler), rồi lưu media (Cloudinary).
 
 ## 1. Mục tiêu & phạm vi
 
@@ -42,7 +42,7 @@
                                 ▼
                  examFeedValidator (schema + luật nghiệp vụ)
                                 ▼
-                 mediaService: tải audio/ảnh → lưu storage của mình   (Đợt 3–4)
+                 mediaService: tải audio/ảnh → lưu storage của mình   (bước sau)
                                 ▼
                  examSyncService: khóa chạy, dedup, transaction
                    exams / question_groups / questions / question_options / exam_questions
@@ -169,7 +169,7 @@ Thêm điều kiện `AND origin <> 'crawler'` vào truy vấn lấy câu hỏi.
 | `src/scripts/crawlStudy4.js` | CLI: `npm run crawl:study4 -- --limit 3 --parts 5,6,7` → đăng nhập API → POST HTML |
 | `src/schemas/examFeedSchema.json` | Schema mục 5 |
 | `src/utils/examFeedValidator.js` | Luật mục 5 |
-| `src/services/mediaService.js` | Tải audio/ảnh, upload storage (Đợt 3) |
+| `src/services/mediaService.js` | Tải audio/ảnh, upload storage (bước sau) |
 | `tests/study4Parser.test.js` | Chạy parser trên HTML mẫu (fixture), không cần mạng |
 | `tests/examFeedValidator.test.js` | |
 | `tests/fixtures/study4/*.html` | HTML mẫu bạn cung cấp |
@@ -198,7 +198,7 @@ Thêm điều kiện `AND origin <> 'crawler'` vào truy vấn lấy câu hỏi.
 | Method | Endpoint | Mô tả |
 |---|---|---|
 | POST | `/api/exam-sync/import` | Body = ExamFeed JSON → validate + import (Giai đoạn A, dùng để test & cho nguồn đã có JSON) |
-| POST | `/api/exam-sync/upload` | multipart `file` (.html, ≤ 15MB) → parse + import (Giai đoạn B) |
+| POST | `/api/exam-sync/upload` | multipart `details` (bắt buộc: trang "Đáp án chi tiết") + `result` (tùy chọn: trang "Kết quả thi"), .html ≤ 15MB mỗi file → parse + import |
 | POST | `/api/exam-sync/trigger` | Giữ: tải feed JSON từ URL (mock), đồng bộ, trả kết quả ngay |
 | GET | `/api/exam-sync/logs` | Thêm `details`, `trigger_type`, người kích hoạt |
 | GET | `/api/exam-sync/exams?status=draft\|published\|changed\|all` | Danh sách đề đồng bộ kèm số câu theo Part |
@@ -222,11 +222,29 @@ Tất cả: `verifyToken` + `authorizeRoles('Admin', 'Teacher')`.
 
 **Xong khi:** import mock feed tạo đề nháp đúng cấu trúc; publish/xóa chạy; test validator pass.
 
-### Giai đoạn B – Parser study4 (cần HTML mẫu)
-- **Đợt 1:** Part 5 → **Đợt 2:** Part 6, 7 (passage) → **Đợt 3:** Part 3, 4 (audio, ảnh, mediaService) → **Đợt 4:** Part 1, 2.
-- Mỗi đợt: viết selector → test trên fixture → import thử.
+### Giai đoạn B – Parser study4 ✅ (15/12/2026)
+Khảo sát file mẫu đề 6852 cho thấy dữ liệu đủ cho cả 7 Part, nên parser làm **một lượt cho đủ 7 Part** thay vì chia đợt. Media (audio/ảnh) tạm dùng URL gốc `s4-media1.study4.com`; tải về Cloudinary để ở bước sau.
 
-**Xong khi:** upload HTML trang kết quả full test → đề nháp đủ các Part của đợt, 0 câu lỗi ngoài dự kiến.
+| Trang study4 | Vai trò | Dữ liệu lấy được |
+|---|---|---|
+| **Đáp án chi tiết** (`/results/<id>/details/`) – bắt buộc | Nguồn chính | Đề, phương án, audio, ảnh, đoạn văn Part 6/7 (HTML), đáp án, lời giải tiếng Việt, transcript Part 1–4, bản dịch Part 6/7 |
+| **Kết quả thi** (`/results/<id>/`) – tùy chọn | Bổ sung | Bảng đáp án chuẩn (ưu tiên khi có), nhãn dạng câu → cột `topic` |
+
+Quy tắc đã chốt khi viết parser:
+- Đáp án: bảng đáp án trang kết quả → `Đáp án đúng:X` (chỉ có ở câu người làm sai) → radio `.correct` (câu người làm đúng). Lệch nhau thì ghi cảnh báo.
+- Part xác định theo nhãn tab, dự phòng theo khoảng số câu chuẩn TOEIC (1–6, 7–31, …, 147–200).
+- Lời giải HTML → chữ có xuống dòng (cột `explanation_vi`).
+- Part 1/2 để phương án trống như đề thật; transcript chỉ hiện ở trang xem lại.
+- Bản dịch đoạn văn Part 6/7 lưu ở cột mới `question_groups.translation_vi` (migration 10), ẩn khi đang làm bài.
+
+File:
+- `src/crawlers/study4/selectors.js`, `src/crawlers/study4/study4Parser.js`
+- `src/scripts/scrubStudy4Fixture.js` – làm sạch HTML lưu khi đang đăng nhập (bỏ email, token, header) → `tests/fixtures/study4/study4-<id>-{details,result}.html`; file gốc bị `.gitignore`
+- `database/init/10-question-group-translation.sql`
+- API `POST /api/exam-sync/upload` (multer bộ nhớ, ≤ 15MB/file)
+- Test: `npm run test:study4-parser` (15), `npm run test:exam-sync` (17, cần DB local)
+
+Kết quả trên đề 6852: 200/200 câu hợp lệ, 42 nhóm, 0 cảnh báo; parse file gốc và file đã làm sạch cho kết quả giống hệt.
 
 ### Giai đoạn C – Crawler Playwright
 1. Mở danh sách `/tests/toeic/`, lấy ID đề, lọc ID đã có.
@@ -239,14 +257,18 @@ Tất cả: `verifyToken` + `authorizeRoles('Admin', 'Teacher')`.
 
 **Xong khi:** `npm run crawl:study4 -- --limit 1` tạo được 1 đề nháp.
 
-### Giai đoạn D – Frontend
-1. ExamSyncManager: upload, theo dõi lượt chạy, danh sách nháp.
-2. SyncedExamPreview + publish.
-3. ExamRoom/ExamResult hỗ trợ group/passage/ảnh/audio/3 phương án.
+### Giai đoạn D – Frontend ✅ (15/12/2026)
+1. `pages/admin/ExamSyncManager.jsx`: form upload 2 file HTML (kết quả nhập: số câu hợp lệ, câu bị loại kèm lý do, cảnh báo parser), danh sách đề đồng bộ (lọc Nháp / Đã xuất bản / Nguồn thay đổi; Xem trước, Xuất bản, Gỡ, Giữ bản này, Xóa), lịch sử lượt nhập.
+2. `pages/admin/SyncedExamPreviewPage.jsx` (`/admin/exam-sync/exams/:id`): xem đủ đề theo Part kèm đáp án, lời giải, transcript, bản dịch; xuất bản / xóa.
+3. `ExamRoomPage`: làm theo khối (nhóm câu chung 1 màn hình; Part 3/4 một audio chung; Part 6/7 đoạn văn bên trái, câu hỏi bên phải); Part 1/2 chỉ hiện chữ cái, Part 2 có 3 phương án; bảng số câu chia theo Part.
+4. `ExamResultPage`: điểm theo từng Part, lọc theo Part và đúng/sai, transcript / bản dịch / lời giải dạng thu gọn.
+5. Dùng chung: `utils/examDisplay.js`, `components/exam/{ExamMedia,ReviewBlock,PartTabs}.jsx`; backend `findAttemptReview` trả thêm nhóm câu, transcript, question_number.
 
-**Xong khi:** học viên làm được đề full 7 Part đã xuất bản, chấm điểm đúng.
+Sửa kèm (lỗi có từ trước): phòng thi và trang kết quả đọc sai tên trường của backend (`option_key` → `option_label`, `selected_option` → `selected_answer`, `answers` → `questions`, `durationMinutes`, `examTitle`), và gửi bài dạng `{question_id, selected_option}` trong khi backend nhận `{questionId, selectedAnswer}`, nên mọi câu bị chấm sai.
 
-Thứ tự đề xuất: **A → B(Đợt 1) → D(1,2) → B(Đợt 2) → D(3) → C → B(Đợt 3–4)**. Chế độ upload có trước crawler, nên luôn demo được kể cả khi crawler bị Cloudflare chặn.
+Kiểm tra trên trình duyệt (DB local, đề thử 18 câu đủ 7 Part): nhập → xem trước → xuất bản → học viên làm bài → chấm đúng → xem lại.
+
+Thứ tự cập nhật: **A ✅ → B ✅ → D ✅ → C → lưu media (Cloudinary)**. Chế độ upload có trước crawler, nên luôn demo được kể cả khi crawler bị Cloudflare chặn.
 
 ## 9. Kiểm thử
 - Unit: validator, parser trên fixture HTML (không gọi mạng).
@@ -258,10 +280,10 @@ Thứ tự đề xuất: **A → B(Đợt 1) → D(1,2) → B(Đợt 2) → D(3)
 ## 10. ❓ Cần bạn cung cấp / quyết định
 
 ### Dữ liệu cần cung cấp
-1. **HTML trang kết quả full test** (đủ 7 Part) của 1–2 đề study4: làm bài (chọn bừa cũng được) → Nộp → ở trang kết quả/đáp án bấm **Ctrl+S → "Webpage, Complete"**. Nếu trang có nút "Xem giải thích chi tiết" theo từng Part, lưu cả các trang đó. Đặt vào `backend/tests/fixtures/study4/`.
-2. **Cho biết:** làm bài trên study4 có bắt đăng nhập không? Trang kết quả có hiện transcript / giải thích tiếng Việt không? (Có thể xem được từ HTML mẫu.)
+1. ~~HTML mẫu~~ ✅ đã có (đề 6852: trang làm bài, kết quả, đáp án chi tiết).
+2. ~~Transcript / giải thích~~ ✅ có ở trang "Đáp án chi tiết". Làm bài khi đang đăng nhập; chưa kiểm tra chế độ khách.
 3. **Tài khoản study4** (nếu cần đăng nhập) – tự bạn điền vào `backend/.env`, không gửi qua chat.
-4. **(Đợt 3)** Nơi lưu media: đề xuất **Cloudinary** (free 25GB, hỗ trợ audio). Bạn tạo tài khoản và điền `CLOUDINARY_URL` vào `.env`.
+4. **(Bước lưu media)** Nơi lưu media: đề xuất **Cloudinary** (free 25GB, hỗ trợ audio). Bạn tạo tài khoản và điền `CLOUDINARY_URL` vào `.env`.
 
 ### Quyết định (đã chốt 11/12/2026)
 - Teacher được đồng bộ và xuất bản: **Có**.

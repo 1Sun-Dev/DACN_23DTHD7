@@ -322,8 +322,45 @@ const uploadAvatar = multer({
   }
 });
 
+// 8. Upload HTML trang study4 để nhập đề (giữ trong RAM, không ghi đĩa)
+const STUDY4_HTML_MAX_BYTES = 15 * 1024 * 1024; // 15MB mỗi file
+const study4HtmlUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: STUDY4_HTML_MAX_BYTES, files: 2 },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (['.html', '.htm'].includes(ext) || file.mimetype === 'text/html') {
+      return cb(null, true);
+    }
+    const err = new Error(`File "${file.fieldname}" phải là trang HTML (.html) lưu từ trình duyệt`);
+    err.statusCode = 400;
+    return cb(err, false);
+  }
+}).fields([
+  { name: 'details', maxCount: 1 },
+  { name: 'result', maxCount: 1 }
+]);
+
+// Bọc lỗi Multer (quá dung lượng, sai tên field...) thành lỗi 4xx có thông báo tiếng Việt
+const uploadStudy4Html = (req, res, next) => {
+  study4HtmlUpload(req, res, (err) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError) {
+      const wrapped = new Error(
+        err.code === 'LIMIT_FILE_SIZE'
+          ? `Mỗi file HTML tối đa ${STUDY4_HTML_MAX_BYTES / 1024 / 1024}MB`
+          : `Upload không hợp lệ (${err.code}): chỉ nhận field "details" và "result"`
+      );
+      wrapped.statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+      return next(wrapped);
+    }
+    return next(err);
+  });
+};
+
 module.exports = {
   directories,
+  uploadStudy4Html,
   uploadThumbnail,
   uploadLessonFiles,
   uploadVocabFiles,

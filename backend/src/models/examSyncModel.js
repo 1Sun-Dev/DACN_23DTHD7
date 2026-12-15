@@ -7,7 +7,7 @@ const { pool } = require('../config/db');
  */
 
 const hasSharedContent = (group) =>
-  Boolean(group.passage_html || group.audio_url || group.transcript) ||
+  Boolean(group.passage_html || group.audio_url || group.transcript || group.translation_vi) ||
   (Array.isArray(group.image_urls) && group.image_urls.length > 0) ||
   group.questions.length > 1;
 
@@ -90,14 +90,15 @@ const examSyncModel = {
 
         if (hasSharedContent(group)) {
           const [groupResult] = await connection.query(
-            `INSERT INTO question_groups (toeic_part, passage_html, audio_url, image_urls, transcript, source_ref)
-             VALUES (?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO question_groups (toeic_part, passage_html, audio_url, image_urls, transcript, translation_vi, source_ref)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [
               group.toeic_part,
               group.passage_html,
               group.audio_url,
               group.image_urls.length > 0 ? JSON.stringify(group.image_urls) : null,
               group.transcript,
+              group.translation_vi,
               group.ref
             ]
           );
@@ -242,7 +243,7 @@ const examSyncModel = {
 
     const [groups] = groupIds.length
       ? await pool.query(
-          `SELECT id, toeic_part, passage_html, audio_url, image_urls, transcript, source_ref
+          `SELECT id, toeic_part, passage_html, audio_url, image_urls, transcript, translation_vi, source_ref
            FROM question_groups WHERE id IN (?)`,
           [groupIds]
         )

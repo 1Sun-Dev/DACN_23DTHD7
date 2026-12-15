@@ -97,7 +97,32 @@ const login = async (req, res, next) => {
   }
 };
 
+/**
+ * Đăng nhập / đăng ký bằng Google
+ * Method: POST /api/auth/google  Body: { credential } (ID token từ Google Identity Services)
+ */
+const googleLogin = async (req, res, next) => {
+  try {
+    const { credential } = req.body || {};
+    if (!credential || typeof credential !== 'string' || credential.length > 4096) {
+      const error = new Error('Thiếu thông tin đăng nhập Google');
+      error.statusCode = 400;
+      return next(error);
+    }
+
+    const result = await authService.loginWithGoogle(credential);
+    return res.status(200).json({
+      success: true,
+      message: result.isNewUser ? 'Đăng ký bằng Google thành công!' : 'Đăng nhập thành công!',
+      data: result
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   register,
-  login
+  login,
+  googleLogin
 };

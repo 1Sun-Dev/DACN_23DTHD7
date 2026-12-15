@@ -2,6 +2,8 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import LandingPage from './pages/LandingPage';
+import useAuth from './hooks/useAuth';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
@@ -27,7 +29,13 @@ import ManageNotificationsPage from './pages/admin/ManageNotificationsPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import AiQuestionManager from './pages/admin/AiQuestionManager';
 import ExamSyncManager from './pages/admin/ExamSyncManager';
+import SyncedExamPreviewPage from './pages/admin/SyncedExamPreviewPage';
 import ProfilePage from './pages/ProfilePage';
+
+const HomeRoute = () => {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? <DashboardPage /> : <LandingPage />;
+};
 
 function App() {
   return (
@@ -73,14 +81,8 @@ function App() {
           <Route path="/exams" element={<ExamsListPage />} />
 
           {/* Protected Routes (Yêu cầu đăng nhập) */}
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
+          {/* Trang chủ: chưa đăng nhập -> trang giới thiệu, đã đăng nhập -> Dashboard */}
+          <Route path="/" element={<HomeRoute />} />
 
           <Route
             path="/my-courses"
@@ -197,6 +199,15 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
                 <ExamSyncManager />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin/exam-sync/exams/:id"
+            element={
+              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
+                <SyncedExamPreviewPage />
               </ProtectedRoute>
             }
           />

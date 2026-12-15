@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const examSyncController = require('../controllers/examSyncController');
 const { verifyToken, authorizeRoles } = require('../middlewares/authMiddleware');
+const { uploadStudy4Html } = require('../middlewares/uploadMiddleware');
 
 // Toàn bộ chức năng đồng bộ đề thi dành cho Admin & Teacher
 router.use(verifyToken, authorizeRoles('Admin', 'Teacher'));
@@ -17,6 +18,7 @@ router.param('id', (req, res, next, id) => {
 // Nhập đề
 router.post('/trigger', examSyncController.triggerSync); // feed JSON từ EXAM_SOURCE_URL
 router.post('/import', examSyncController.importFeed); // body = ExamFeed JSON
+router.post('/upload', uploadStudy4Html, examSyncController.uploadStudy4); // HTML study4 (details + result)
 
 // Lịch sử
 router.get('/logs', examSyncController.getLogs);

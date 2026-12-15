@@ -1,6 +1,7 @@
 const axios = require('axios');
 const examSyncModel = require('../models/examSyncModel');
 const { validateExamFeed, computeExamChecksum } = require('../utils/examFeedValidator');
+const { parseStudy4Html } = require('../crawlers/study4/study4Parser');
 
 const DEFAULT_EXAM_SOURCE_URL = 'http://localhost:5000/api/mock-remote/exams';
 const MAX_EXAMS_PER_IMPORT = 20;
@@ -166,6 +167,16 @@ const examSyncService = {
       throw createHttpError(`Tối đa ${MAX_EXAMS_PER_IMPORT} đề mỗi lần nhập`, 400);
     }
     return this.importExamFeeds(feeds, ctx);
+  },
+
+  /**
+   * POST /api/exam-sync/upload – nhập đề từ HTML trang study4 ("Đáp án chi tiết" + tùy chọn "Kết quả thi").
+   * @param {{ detailsHtml: string, resultHtml?: string }} pages
+   */
+  async importFromStudy4Html({ detailsHtml, resultHtml }, ctx = {}) {
+    const { feed, warnings } = parseStudy4Html({ detailsHtml, resultHtml });
+    const result = await this.importExamFeeds([feed], { ...ctx, sourceName: 'study4.com' });
+    return { ...result, parserWarnings: warnings };
   },
 
   /**

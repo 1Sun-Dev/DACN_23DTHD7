@@ -1,13 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  CheckCircle2,
-  XCircle,
   HelpCircle,
   BookOpen,
   ArrowRight,
   RotateCcw,
-  Volume2,
   Lightbulb,
   Sparkles,
   ChevronLeft,
@@ -17,6 +14,9 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import examService from '../services/examService';
 import { getFullMediaUrl } from '../utils/audioUtils';
+import PartTabs from '../components/exam/PartTabs';
+import ReviewBlock from '../components/exam/ReviewBlock';
+import { buildQuestionBlocks, countByPart, partLabel, partNumber } from '../utils/examDisplay';
 
 const CEFR_DESCRIPTIONS = {
   A1: 'Mất gốc / Sơ cấp - Cần tập trung củng cố phát âm, ngữ pháp căn bản và vốn từ vựng cơ bản.',
@@ -34,6 +34,7 @@ const ExamResultPage = () => {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [filterMode, setFilterMode] = useState('all'); // 'all', 'correct', 'incorrect'
+  const [part, setPart] = useState('all');
 
   useEffect(() => {
     let isMounted = true;
@@ -43,7 +44,7 @@ const ExamResultPage = () => {
       try {
         const res = await examService.getAttemptReview(attemptId);
         if (isMounted) {
-          setData(res.data || res);
+          setData(res);
         }
       } catch (err) {
         console.error('Lỗi khi tải kết quả bài thi:', err);
@@ -60,6 +61,28 @@ const ExamResultPage = () => {
       isMounted = false;
     };
   }, [attemptId]);
+
+  const questions = useMemo(() => data?.questions || [], [data]);
+  const partCounts = useMemo(() => countByPart(questions), [questions]);
+  const partScores = useMemo(() => {
+    const acc = {};
+    for (const q of questions) {
+      const p = partNumber(q.toeic_part);
+      acc[p] ||= { correct: 0, total: 0 };
+      acc[p].total += 1;
+      if (q.is_correct) acc[p].correct += 1;
+    }
+    return acc;
+  }, [questions]);
+  const blocks = useMemo(() => {
+    const filtered = questions.filter((q) => {
+      if (part !== 'all' && partNumber(q.toeic_part) !== part) return false;
+      if (filterMode === 'correct') return q.is_correct;
+      if (filterMode === 'incorrect') return !q.is_correct;
+      return true;
+    });
+    return buildQuestionBlocks(filtered);
+  }, [questions, part, filterMode]);
 
   if (loading) {
     return (
@@ -91,15 +114,19 @@ const ExamResultPage = () => {
     );
   }
 
-  const { attempt, answers = [], placement_level, recommended_courses = [] } = data;
+  // Backend (examService.getAttemptReview): { attempt, questions, recommendedCourses }
+  const { attempt, recommendedCourses: recommended_courses = [] } = data;
+  const placement_level = attempt.recommended_level;
   const isPlacement = attempt.exam_type === 'placement_test';
-
-  // Lọc câu hỏi theo tab
-  const filteredAnswers = answers.filter((item) => {
-    if (filterMode === 'correct') return item.is_correct;
-    if (filterMode === 'incorrect') return !item.is_correct;
-    return true;
-  });
+  const totalQuestions = questions.length || attempt.total_questions || 0;
+  const correctCount = questions.filter((q) => q.is_correct).length;
+  const incorrectCount = totalQuestions - correctCount;
+  const percentage = totalQuestions ? Math.round((correctCount / totalQuestions) * 1000) / 10 : 0;
+  const partEntries = Object.entries(partScores).filter(([p]) => Number(p) > 0);
+  // scoreDetail từ backend: TOEIC { score, maxScore, listening, reading } hoặc thang 100
+  const scoreDetail = data.scoreDetail || { scale: '100', score: Number(attempt.score), maxScore: 100 };
+  const isToeicScale = scoreDetail.scale === 'toeic';
+  const displayScore = Math.round(Number(scoreDetail.score) * 10) / 10;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
@@ -155,13 +182,28 @@ const ExamResultPage = () => {
               <span className="text-xs uppercase tracking-wider text-blue-200 font-bold">
                 Điểm số đạt được
               </span>
-              <div className="text-4xl sm:text-5xl font-black tracking-tight text-white">
-                {attempt.score}
+              <div className="flex items-baseline gap-1.5 text-white">
+                <span className="text-4xl sm:text-5xl font-black tracking-tight">{displayScore}</span>
+                <span className="text-lg font-bold text-blue-200">/ {scoreDetail.maxScore}</span>
               </div>
+              {isToeicScale && (scoreDetail.listening || scoreDetail.reading) && (
+                <div className="flex items-center gap-2 text-[11px] font-semibold">
+                  {scoreDetail.listening && (
+                    <span className="bg-white/15 rounded-lg px-2 py-1" title={`${scoreDetail.listening.correct}/${scoreDetail.listening.total} câu đúng`}>
+                      Listening {scoreDetail.listening.score}
+                    </span>
+                  )}
+                  {scoreDetail.reading && (
+                    <span className="bg-white/15 rounded-lg px-2 py-1" title={`${scoreDetail.reading.correct}/${scoreDetail.reading.total} câu đúng`}>
+                      Reading {scoreDetail.reading.score}
+                    </span>
+                  )}
+                </div>
+              )}
               <div className="flex items-center space-x-2 text-xs text-blue-100 pt-1 font-medium">
-                <span>{attempt.correct_count} / {attempt.total_questions} câu đúng</span>
+                <span>{correctCount} / {totalQuestions} câu đúng</span>
                 <span>&bull;</span>
-                <span>{attempt.percentage}%</span>
+                <span>{percentage}%</span>
               </div>
               {attempt.status === 'timeout' && (
                 <span className="text-[11px] bg-rose-500/80 text-white font-bold px-2 py-0.5 rounded-full mt-1">
@@ -256,7 +298,7 @@ const ExamResultPage = () => {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Tất cả ({answers.length})
+                Tất cả ({totalQuestions})
               </button>
               <button
                 onClick={() => setFilterMode('correct')}
@@ -266,7 +308,7 @@ const ExamResultPage = () => {
                     : 'text-emerald-700 hover:text-emerald-800'
                 }`}
               >
-                Đúng ({attempt.correct_count || 0})
+                Đúng ({correctCount})
               </button>
               <button
                 onClick={() => setFilterMode('incorrect')}
@@ -276,143 +318,34 @@ const ExamResultPage = () => {
                     : 'text-rose-700 hover:text-rose-800'
                 }`}
               >
-                Sai / Bỏ qua ({attempt.incorrect_count || 0})
+                Sai / Bỏ qua ({incorrectCount})
               </button>
             </div>
           </div>
 
-          {/* Danh sách câu hỏi và giải thích */}
-          <div className="space-y-6">
-            {filteredAnswers.map((item, idx) => {
-              const isCorrect = item.is_correct;
-              const hasSelected = !!item.selected_option;
+          {partEntries.length > 1 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+              {partEntries.map(([p, sc]) => (
+                <div key={p} className="border border-slate-200 rounded-xl p-2.5 text-center" title={partLabel(Number(p))}>
+                  <div className="text-[11px] font-bold text-slate-500">Part {p}</div>
+                  <div className="text-sm font-extrabold text-slate-900">
+                    {sc.correct}/{sc.total}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
+          {Object.keys(partCounts).length > 1 && <PartTabs counts={partCounts} value={part} onChange={setPart} />}
+
+          <div className="space-y-5">
+            {blocks.length === 0 && <div className="py-10 text-center text-xs text-slate-400">Không có câu nào phù hợp bộ lọc.</div>}
+            {blocks.map((block, i) => {
+              const showPartHeader = block.part && (i === 0 || blocks[i - 1].part !== block.part);
               return (
-                <div
-                  key={item.id || idx}
-                  className={`border rounded-2xl p-5 space-y-4 transition ${
-                    isCorrect
-                      ? 'border-emerald-200 bg-emerald-50/20'
-                      : 'border-rose-200 bg-rose-50/20'
-                  }`}
-                >
-                  {/* Question Header */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <span className="font-bold text-xs bg-slate-100 px-2.5 py-1 rounded-md text-slate-800">
-                        Câu {idx + 1}
-                      </span>
-                      <span className="text-xs font-medium text-slate-500">
-                        TOEIC Part {item.toeic_part}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center space-x-1.5">
-                      {isCorrect ? (
-                        <span className="inline-flex items-center space-x-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Chính xác (+{item.points || 1} đ)</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center space-x-1 text-xs font-bold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full">
-                          <XCircle className="w-3.5 h-3.5" />
-                          <span>Chưa chính xác (0 đ)</span>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Passage nếu có */}
-                  {item.passage_text && (
-                    <div className="bg-white border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 font-serif leading-relaxed whitespace-pre-line">
-                      {item.passage_text}
-                    </div>
-                  )}
-
-                  {/* Audio nếu có */}
-                  {item.audio_url && (
-                    <div className="bg-blue-50/60 border border-blue-200 rounded-xl p-2.5 flex items-center space-x-2">
-                      <Volume2 className="w-4 h-4 text-blue-600" />
-                      <audio controls src={getFullMediaUrl(item.audio_url)} className="w-full h-7">
-                        Trình duyệt không hỗ trợ audio
-                      </audio>
-                    </div>
-                  )}
-
-                  {/* Question Text */}
-                  <div className="font-bold text-slate-900 text-sm leading-relaxed">
-                    {item.question_text}
-                  </div>
-
-                  {/* Danh sách 4 Options */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                    {item.options &&
-                      item.options.map((opt) => {
-                        const isCorrectOption = opt.option_key === item.correct_answer;
-                        const isUserChoice = opt.option_key === item.selected_option;
-
-                        let cardStyle = 'border-slate-200 bg-white text-slate-700';
-                        if (isCorrectOption) {
-                          cardStyle = 'border-emerald-500 bg-emerald-50 text-emerald-900 font-bold';
-                        } else if (isUserChoice && !isCorrect) {
-                          cardStyle = 'border-rose-400 bg-rose-50 text-rose-900 line-through';
-                        }
-
-                        return (
-                          <div
-                            key={opt.id || opt.option_key}
-                            className={`p-3 rounded-xl border flex items-center justify-between text-xs transition ${cardStyle}`}
-                          >
-                            <div className="flex items-center space-x-2.5">
-                              <span
-                                className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] ${
-                                  isCorrectOption
-                                    ? 'bg-emerald-600 text-white'
-                                    : isUserChoice
-                                    ? 'bg-rose-600 text-white'
-                                    : 'bg-slate-100 text-slate-600'
-                                }`}
-                              >
-                                {opt.option_key}
-                              </span>
-                              <span>{opt.option_text}</span>
-                            </div>
-
-                            <div>
-                              {isCorrectOption && (
-                                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">
-                                  Đáp án đúng
-                                </span>
-                              )}
-                              {isUserChoice && !isCorrectOption && (
-                                <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-md">
-                                  Bạn chọn
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                  </div>
-
-                  {!hasSelected && (
-                    <div className="text-[11px] text-amber-700 font-medium italic">
-                      &bull; Bạn chưa chọn câu trả lời cho câu hỏi này trong lúc thi.
-                    </div>
-                  )}
-
-                  {/* Lời giải thích chi tiết */}
-                  {item.explanation_vi && (
-                    <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 space-y-1 text-xs">
-                      <div className="font-bold text-amber-900 flex items-center space-x-1.5">
-                        <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Giải thích chi tiết &amp; Phân tích ngữ pháp:</span>
-                      </div>
-                      <p className="text-slate-700 leading-relaxed pl-5">
-                        {item.explanation_vi}
-                      </p>
-                    </div>
-                  )}
+                <div key={block.key} className="space-y-3">
+                  {showPartHeader && <h3 className="text-sm font-bold text-slate-900 pt-2">{partLabel(block.part)}</h3>}
+                  <ReviewBlock block={block} showUserAnswer />
                 </div>
               );
             })}
