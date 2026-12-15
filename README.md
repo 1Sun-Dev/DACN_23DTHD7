@@ -1,0 +1,279 @@
+# English Learn – Website học tiếng Anh & luyện thi TOEIC
+
+Nền tảng học tiếng Anh trực tuyến: khóa học theo lộ trình CEFR, từ vựng & flashcard, luyện viết – nói có giáo viên chấm, đề thi thử TOEIC đủ 7 Part, sinh câu hỏi bằng AI chạy cục bộ và công cụ nhập đề TOEIC từ study4.
+
+| Thành phần | Công nghệ | Triển khai |
+|---|---|---|
+| Frontend | React 19, Vite, Tailwind CSS 4, React Router 7 | Vercel |
+| Backend | Node.js, Express 5, JWT, Multer, Cheerio | Render |
+| Cơ sở dữ liệu | MySQL 8 | Aiven (cloud), Docker (local) |
+| AI sinh câu hỏi | Qwen2.5-3B fine-tune (GGUF) chạy bằng Ollama | Máy cá nhân |
+
+---
+
+## Mục lục
+- [Tính năng](#tính-năng)
+- [Cấu trúc thư mục](#cấu-trúc-thư-mục)
+- [Cài đặt & chạy ở máy](#cài-đặt--chạy-ở-máy)
+- [Biến môi trường](#biến-môi-trường)
+- [Cơ sở dữ liệu & migration](#cơ-sở-dữ-liệu--migration)
+- [Đăng nhập bằng Google](#đăng-nhập-bằng-google)
+- [Nhập đề TOEIC từ study4](#nhập-đề-toeic-từ-study4)
+- [AI sinh câu hỏi (Ollama)](#ai-sinh-câu-hỏi-ollama)
+- [Kiểm thử](#kiểm-thử)
+- [Triển khai](#triển-khai)
+- [API chính](#api-chính)
+
+---
+
+## Tính năng
+
+**Học viên**
+- Trang giới thiệu cho khách; đăng ký / đăng nhập bằng email hoặc **tài khoản Google**.
+- Khóa học & bài giảng (video, tài liệu), ghi danh, theo dõi tiến độ, ghi chú bài học, thảo luận dưới mỗi bài.
+- Tra từ vựng (phát âm, ví dụ, hình ảnh), lưu từ và ôn bằng **flashcard**.
+- **Thi thử TOEIC đủ 7 Part**:
+  - Mỗi màn hình là một nhóm câu. Part 3–4 dùng một audio chung, Part 6–7 có đoạn văn bên cạnh câu hỏi, Part 2 có 3 phương án.
+  - Có đồng hồ đếm ngược, gắn cờ câu cần xem lại và tự nộp khi hết giờ.
+  - Điểm quy đổi **Listening 5–495 + Reading 5–495**, tổng tối đa 990.
+  - Trang kết quả có điểm theo từng Part, đáp án, lời giải tiếng Việt, transcript và bản dịch.
+- Kiểm tra trình độ đầu vào: xếp mức CEFR A1–C2 và gợi ý khóa học.
+- Nộp bài viết (đếm từ) và bài nói (thu âm trên trình duyệt) để giáo viên chấm.
+- Hồ sơ cá nhân, ảnh đại diện, mục tiêu học mỗi ngày, chuỗi ngày học, thông báo.
+
+**Giáo viên / Quản trị viên**
+- Quản lý khóa học, bài giảng, từ vựng, đề thi và ngân hàng câu hỏi.
+- Chấm bài viết / nói theo tiêu chí và gửi nhận xét.
+- **Hàng chờ duyệt câu hỏi AI**: AI sinh câu hỏi, giáo viên sửa / duyệt / loại trước khi đưa vào ngân hàng.
+- **Thu thập & đồng bộ đề thi**:
+  - Upload HTML trang đáp án study4 → tạo đề nháp đủ 7 Part.
+  - Xem trước toàn bộ đề, rồi xuất bản / gỡ / xóa.
+  - Phát hiện đề nguồn thay đổi (SHA-256) và lưu lịch sử từng lượt nhập.
+- Gửi thông báo cho học viên; bảng điều khiển thống kê.
+
+Phân quyền theo 3 vai trò: `Admin`, `Teacher`, `Learner`.
+
+---
+
+## Cấu trúc thư mục
+
+```
+.
+├── backend/                 # API Express
+│   ├── src/
+│   │   ├── app.js, server.js
+│   │   ├── config/          # Kết nối MySQL (pool)
+│   │   ├── routes/ controllers/ services/ models/
+│   │   ├── middlewares/     # JWT, phân quyền, upload, xử lý lỗi
+│   │   ├── crawlers/study4/ # Parser HTML study4 -> ExamFeed
+│   │   ├── schemas/         # JSON Schema (ExamFeed, câu hỏi AI)
+│   │   ├── utils/           # Validator, sanitizer HTML, quy đổi điểm TOEIC, migrate
+│   │   └── scripts/         # Script tiện ích (làm sạch fixture, tính lại điểm, ...)
+│   ├── tests/               # Test (node + assert), fixtures/study4 đã làm sạch
+│   └── uploads/             # File người dùng tải lên (không commit)
+├── frontend/                # React + Vite
+│   └── src/ pages/ components/ services/ context/ utils/
+├── database/init/           # Script SQL khởi tạo & migration (01 → 11)
+├── ai_training/             # Notebook / script fine-tune Qwen2.5, Modelfile cho Ollama
+├── docs/plans/              # Tài liệu thiết kế (exam-crawler-study4.md)
+└── docker-compose.yml       # MySQL 8 cho môi trường local
+```
+
+---
+
+## Cài đặt & chạy ở máy
+
+**Yêu cầu:** Node.js 20+, npm, Docker (để chạy MySQL). Ollama là tùy chọn, chỉ cần cho tính năng AI.
+
+```bash
+# 1. Lấy mã nguồn
+git clone https://github.com/1Sun-Dev/DACN_23DTHD7.git
+cd DACN_23DTHD7
+
+# 2. Chạy MySQL (lần đầu tự chạy toàn bộ database/init/*.sql)
+docker compose up -d
+
+# 3. Backend
+cd backend
+cp .env.example .env        # sửa JWT_SECRET, ...
+npm install
+npm run dev                 # http://localhost:5000  (health: /api/health)
+
+# 4. Frontend (terminal khác)
+cd frontend
+cp .env.example .env
+npm install
+npm run dev                 # http://localhost:5173
+```
+
+Tài khoản đăng ký trên web luôn có vai trò `Learner`. Để có tài khoản quản trị ở môi trường local, nâng quyền trực tiếp trong DB:
+
+```bash
+docker exec learnenglish_mysql mysql -uroot -p123456 website_learnenglish \
+  -e "UPDATE users SET role='Admin' WHERE email='email-cua-ban@example.com'"
+```
+
+Sau đó đăng xuất rồi đăng nhập lại.
+
+> ⚠️ Nếu `backend/.env` trỏ tới DB cloud (Aiven), mọi thao tác ở máy sẽ ghi vào **dữ liệu thật**. Khi phát triển, hãy trỏ về DB local. Có thể ghi đè tạm thời khi chạy:
+> ```bash
+> DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=root DB_PASSWORD=123456 DB_NAME=website_learnenglish DB_SSL=false npm run dev
+> ```
+
+---
+
+## Biến môi trường
+
+### `backend/.env`
+| Biến | Ý nghĩa |
+|---|---|
+| `PORT` | Cổng API (mặc định 5000) |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Kết nối MySQL |
+| `DB_SSL` | `true` khi dùng Aiven |
+| `JWT_SECRET`, `JWT_EXPIRES_IN` | Ký token đăng nhập (mặc định 7 ngày) |
+| `CLIENT_URL` | Origin frontend được phép gọi API (CORS) |
+| `GOOGLE_CLIENT_ID` | OAuth Client ID cho đăng nhập Google |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Máy chủ Ollama & tên model sinh câu hỏi |
+| `EXAM_SOURCE_URL` | Feed JSON cho nút "Đồng bộ từ feed JSON" (mặc định là mock nội bộ) |
+
+### `frontend/.env`
+| Biến | Ý nghĩa |
+|---|---|
+| `VITE_API_BASE_URL` | URL API, ví dụ `http://localhost:5000/api` |
+| `VITE_GOOGLE_CLIENT_ID` | Cùng giá trị với `GOOGLE_CLIENT_ID`; để trống thì ẩn nút Google |
+
+Không commit file `.env`, vì chúng đã nằm trong `.gitignore`.
+
+---
+
+## Cơ sở dữ liệu & migration
+
+Các file trong `database/init/` chạy theo thứ tự tên:
+
+| File | Nội dung |
+|---|---|
+| `01` – `05` | Người dùng, khóa học, bài giảng, từ vựng, bài tập, đề thi, bài nộp, điểm, thảo luận, thông báo |
+| `07-profile-update.sql` | `users.full_name`, `phone`; mục tiêu học tập |
+| `08-ai-and-sync.sql` | Câu hỏi AI, nhật ký đồng bộ đề |
+| `09-exam-crawler.sql` | `question_groups`, cột nhóm câu / transcript / nguồn câu hỏi, log đồng bộ chi tiết |
+| `10-question-group-translation.sql` | Bản dịch đoạn văn Part 6/7 |
+| `11-google-login.sql` | `users.google_id` |
+
+**Lưu ý quan trọng**
+- Docker chỉ tự chạy các file này **lần đầu** tạo volume `mysql_data`. Khi kéo code mới có migration mới, bạn phải tự chạy file đó cho DB local:
+  ```bash
+  docker exec -i learnenglish_mysql mysql -uroot -p123456 --default-character-set=utf8mb4 \
+    website_learnenglish < database/init/11-google-login.sql
+  ```
+- Với DB cloud, chạy **từng file migration mới**. **Không** chạy `npm run db:migrate` trên DB đã có dữ liệu, vì lệnh này chạy lại mọi file, và một số file không chạy lại an toàn được.
+- Lỗi kiểu `Unknown column '...'` gần như luôn có nghĩa là DB đang dùng thiếu migration.
+
+---
+
+## Đăng nhập bằng Google
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/) → **APIs & Services**.
+2. **OAuth consent screen** → External. Ở chế độ Testing, thêm Gmail cần thử vào mục *Test users*.
+3. **Credentials → Create credentials → OAuth client ID → Web application**. Ở *Authorized JavaScript origins*, thêm `http://localhost:5173`, `http://localhost` và tên miền Vercel.
+4. Điền Client ID vào `GOOGLE_CLIENT_ID` (backend) và `VITE_GOOGLE_CLIENT_ID` (frontend), rồi khởi động lại cả hai. Không cần Client Secret.
+
+Cách hoạt động:
+- Trình duyệt nhận ID token từ Google Identity Services và gửi lên `POST /api/auth/google`.
+- Backend xác minh token bằng `google-auth-library`, rồi:
+  - đăng nhập nếu tài khoản Google đã có trong hệ thống;
+  - **liên kết** nếu email trùng tài khoản đã đăng ký trước đó (email phải đã được Google xác minh);
+  - tạo tài khoản `Learner` mới nếu chưa có.
+
+---
+
+## Nhập đề TOEIC từ study4
+
+Dùng cho mục đích học tập (xem `docs/plans/exam-crawler-study4.md`).
+
+1. Làm một đề trên study4 rồi nộp bài. Mở trang **"Đáp án chi tiết"** và lưu bằng Ctrl+S. Có thể lưu thêm trang **"Kết quả thi"** để lấy bảng đáp án và nhãn dạng câu.
+2. Đăng nhập tài khoản Admin/Teacher, mở menu ảnh đại diện → **Đồng bộ Đề thi** (`/admin/exam-sync`) và upload file.
+3. Hệ thống phân tích đủ 7 Part và tạo **đề nháp**. Mọi câu đều được kiểm tra; đề phải có ít nhất 90% câu hợp lệ mới được nhập.
+4. Bấm **Xem trước** để kiểm tra đề, rồi **Xuất bản** cho học viên làm.
+
+File HTML lưu khi đang đăng nhập có chứa email và token của bạn. Nếu muốn dùng làm fixture cho test, hãy làm sạch trước khi commit:
+
+```bash
+cd backend
+node src/scripts/scrubStudy4Fixture.js "<đáp-án-chi-tiết>.html" "<kết-quả-thi>.html" --out tests/fixtures/study4
+```
+
+`.gitignore` chỉ cho phép commit các file đã làm sạch tên `study4-*.html`.
+
+---
+
+## AI sinh câu hỏi (Ollama)
+
+Model `english-qg` là Qwen2.5-3B fine-tune, xuất ra file GGUF. Notebook huấn luyện nằm trong `ai_training/`. File model (~1.9 GB) **không có trong repo**: đặt file `qwen2.5-3b-english-qg.Q4_K_M.gguf` vào `ai_training/models/`, rồi chạy:
+
+```bash
+cd ai_training
+ollama create english-qg -f Modelfile
+```
+
+Giáo viên vào `/admin/ai-questions` để sinh câu hỏi. Câu hỏi sinh ra ở trạng thái **chờ duyệt** và chỉ được dùng trong đề sau khi được duyệt.
+
+---
+
+## Kiểm thử
+
+Test viết bằng `node` + `assert`, chạy với backend thật và MySQL. **Chỉ chạy trên DB local.** Các bộ test đồng bộ đề và Google sẽ tự từ chối chạy nếu `DB_HOST` không phải local.
+
+```bash
+cd backend
+export DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=root DB_PASSWORD=123456 DB_NAME=website_learnenglish DB_SSL=false
+
+npm test                      # auth, course, lesson, vocab, exam, submission, grade, discussion, notification
+npm run test:profile
+npm run test:exam-sync        # nhập / xuất bản đề, upload study4
+npm run test:google-auth      # đăng nhập Google (token giả, không gọi Google)
+
+# Không cần DB
+npm run test:exam-feed
+npm run test:study4-parser
+npm run test:toeic-score
+npm run test:ai
+```
+
+Frontend:
+```bash
+cd frontend
+npm run lint
+npm run build
+```
+
+---
+
+## Triển khai
+
+| Phần | Nền tảng | Ghi chú |
+|---|---|---|
+| Frontend | Vercel | Thư mục `frontend/`; `vercel.json` chuyển mọi đường dẫn về `index.html`; đặt `VITE_API_BASE_URL`, `VITE_GOOGLE_CLIENT_ID` |
+| Backend | Render | Thư mục `backend/`, lệnh `npm start`; đặt đủ biến của `backend/.env`, `DB_SSL=true`, `CLIENT_URL` = tên miền Vercel |
+| Database | Aiven MySQL | Chạy từng migration mới (xem mục trên) trước khi deploy code dùng tới nó |
+
+Ollama chạy trên máy cá nhân, nên tính năng sinh câu hỏi AI chỉ dùng được khi backend gọi tới được máy chủ Ollama.
+
+---
+
+## API chính
+
+Tiền tố `/api`. Các route cần đăng nhập dùng header `Authorization: Bearer <token>`.
+
+| Nhóm | Endpoint tiêu biểu |
+|---|---|
+| Xác thực | `POST /auth/register`, `POST /auth/login`, `POST /auth/google` |
+| Hồ sơ | `GET/PUT /profile`, đổi mật khẩu, upload ảnh đại diện |
+| Khóa học & bài giảng | `/courses`, `/lessons`, ghi danh, tiến độ, ghi chú, thảo luận |
+| Từ vựng | `/vocabularies`, trạng thái thuộc từ cho flashcard |
+| Đề thi | `GET /exams`, `POST /exams/:id/start`, `POST /exams/attempts/:id/submit`, `GET /exams/attempts/:id/review` |
+| Bài nộp & chấm điểm | `/submissions`, `/grades` |
+| Câu hỏi AI | `/ai-questions` (sinh, duyệt, loại) – Admin/Teacher |
+| Đồng bộ đề thi | `POST /exam-sync/upload`, `POST /exam-sync/import`, `GET /exam-sync/exams`, `POST /exam-sync/exams/:id/publish`, … – Admin/Teacher |
+| Thông báo | `/notifications` |
+
+Chi tiết thiết kế phần nhập đề: [`docs/plans/exam-crawler-study4.md`](docs/plans/exam-crawler-study4.md).
