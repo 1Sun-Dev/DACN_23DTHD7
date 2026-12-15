@@ -4,6 +4,8 @@
  *   DB_HOST=127.0.0.1 DB_USER=root DB_PASSWORD=123456 DB_NAME=website_learnenglish npm run test:exam-sync
  */
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const jwt = require('jsonwebtoken');
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'mysql_db']);
@@ -16,7 +18,8 @@ const app = require('../src/app');
 const { pool } = require('../src/config/db');
 
 const PREFIX = 'test-sync-';
-const MOCK_IDS = ['remote-toeic-p5-2026-01', 'remote-toeic-p5-2026-02', 'remote-toeic-p67-2026-01'];
+const MOCK_IDS = ['remote-toeic-p5-2026-01', 'remote-toeic-p5-2026-02', 'remote-toeic-p67-2026-01', 'study4-6852'];
+const FIXTURES = path.join(__dirname, 'fixtures/study4');
 const secret = process.env.JWT_SECRET || 'fallback_secret';
 
 const ensureUser = async (username, role) => {
@@ -97,6 +100,21 @@ const run = async () => {
     });
     return { status: res.status, body: await res.json() };
   };
+
+  const upload = async (files, token = teacherToken) => {
+    const form = new FormData();
+    for (const [field, name, content, type] of files) {
+      form.append(field, new Blob([content], { type: type || 'text/html' }), name);
+    }
+    const res = await fetch(`${base}/upload`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  const detailsFile = ['details', 'details.html', fs.readFileSync(path.join(FIXTURES, 'study4-6852-details.html'))];
+  const resultFile = ['result', 'result.html', fs.readFileSync(path.join(FIXTURES, 'study4-6852-result.html'))];
 
   const tests = [];
   const test = (name, fn) => tests.push([name, fn]);
@@ -209,6 +227,65 @@ const run = async () => {
     assert.strictEqual(r.body.data.newExamsCount, 3);
     const again = await call('POST', '/trigger');
     assert.strictEqual(again.body.data.status, 'NO_UPDATE');
+  });
+
+  let study4ExamId;
+  test('upload HTML study4 (details + result) -> đề nháp 200 câu, 42 nhóm', async () => {
+    const r = await upload([detailsFile, resultFile]);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.body).slice(0, 500));
+    assert.strictEqual(r.body.data.status, 'DOWNLOADED');
+    assert.deepStrictEqual(r.body.data.parserWarnings, []);
+    study4ExamId = r.body.data.results[0].examId;
+
+    const [[exam]] = await pool.query('SELECT total_questions, is_published, duration_minutes FROM exams WHERE id = ?', [study4ExamId]);
+    assert.strictEqual(exam.total_questions, 200);
+    assert.strictEqual(exam.is_published, 0);
+    assert.strictEqual(exam.duration_minutes, 120);
+
+    const [[{ group_count: groupCount }]] = await pool.query(
+      `SELECT COUNT(DISTINCT q.group_id) group_count FROM exam_questions eq JOIN questions q ON q.id = eq.question_id
+       WHERE eq.exam_id = ?`,
+      [study4ExamId]
+    );
+    assert.strictEqual(groupCount, 42);
+
+    const [[p2opts]] = await pool.query(
+      `SELECT COUNT(*) n FROM question_options o JOIN questions q ON q.id = o.question_id
+       JOIN exam_questions eq ON eq.question_id = q.id WHERE eq.exam_id = ? AND q.question_number = 7`,
+      [study4ExamId]
+    );
+    assert.strictEqual(p2opts.n, 3);
+
+    const [logs] = await pool.query('SELECT source_name, trigger_type FROM exam_sync_logs ORDER BY id DESC LIMIT 1');
+    assert.deepStrictEqual({ ...logs[0] }, { source_name: 'study4.com', trigger_type: 'upload' });
+  });
+
+  test('xem trước đề study4: Part 6 có đoạn văn + bản dịch, câu 101 có lời giải', async () => {
+    const r = await call('GET', `/exams/${study4ExamId}`);
+    const q131 = r.body.data.questions.find((x) => x.question_number === 131);
+    assert.ok(q131.group.passage_html.includes('--(131)--'));
+    assert.ok(q131.group.translation_vi.length > 100);
+    const q101 = r.body.data.questions.find((x) => x.question_number === 101);
+    assert.strictEqual(q101.correct_answer, 'A');
+    assert.ok(q101.explanation_vi.includes('Giải thích:'));
+  });
+
+  test('upload lại cùng đề -> NO_UPDATE', async () => {
+    const r = await upload([detailsFile]);
+    assert.strictEqual(r.body.data.status, 'NO_UPDATE');
+  });
+
+  test('upload thiếu details -> 400; sai loại file -> 400; HTML lạ -> 400', async () => {
+    assert.strictEqual((await upload([resultFile])).status, 400);
+    assert.strictEqual((await upload([['details', 'a.pdf', 'x', 'application/pdf']])).status, 400);
+    const junk = await upload([['details', 'a.html', '<html><body>hi</body></html>']]);
+    assert.strictEqual(junk.status, 400);
+    assert.ok(junk.body.message.includes('study4'));
+    assert.strictEqual((await upload([['other', 'a.html', '<p>x</p>']])).status, 400);
+  });
+
+  test('Learner không được upload (403)', async () => {
+    assert.strictEqual((await upload([detailsFile], learnerToken)).status, 403);
   });
 
   let failed = 0;
