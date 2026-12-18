@@ -19,13 +19,23 @@ import AiTrainingPanel from '../../components/admin/AiTrainingPanel';
 import useAuth from '../../hooks/useAuth';
 import aiQuestionApi from '../../services/aiQuestionApi';
 
+// Đúng 15 chủ đề model english-qg đã được train (TRAINING_TOPICS ở backend/src/utils/aiTrainingDataset.js)
 const PRESET_TOPICS = [
-  'Thì động từ',
   'Từ loại',
+  'Thì động từ',
   'Giới từ',
   'Liên từ',
-  'Từ vựng công sở',
-  'Câu điều kiện'
+  'Đại từ',
+  'Mệnh đề quan hệ',
+  'So sánh',
+  'Phân từ',
+  'Danh động từ & Động từ nguyên mẫu',
+  'Thể bị động',
+  'Hòa hợp chủ vị',
+  'Câu điều kiện',
+  'Động từ khuyết thiếu',
+  'Từ hạn định & Lượng từ',
+  'Từ vựng thương mại'
 ];
 
 const CEFR_LEVELS = ['A2', 'B1', 'B2', 'C1'];

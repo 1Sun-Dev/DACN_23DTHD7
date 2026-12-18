@@ -18,25 +18,11 @@ const createHttpError = (message, statusCode) => {
 };
 
 /**
- * Tạo hướng dẫn cấu trúc câu hỏi & phương án cụ thể theo chủ đề ngữ pháp.
+ * Prompt phải giống hệt dòng "input" lúc train (make_input trong ai_training/kaggle/make_notebook.py);
+ * system prompt nằm sẵn trong Modelfile. Thêm chữ vào đây làm model lệch khỏi định dạng đã học.
  */
-const buildTopicGuidance = (topic = '') => {
-  const lower = String(topic).toLowerCase();
-
-  if (lower.includes('thì động từ')) {
-    return 'Yêu cầu: Chọn NGẪU NHIÊN một động từ ngữ cảnh TOEIC công sở (ví dụ: complete, review, schedule, approve, attend, prepare, submit, organize, announce, deliver, update...) — tránh lặp lại một động từ quen thuộc. Câu hỏi PHẢI có mốc thời gian rõ ràng (yesterday, since 2020, by next month, while...) và 4 đáp án A, B, C, D BẮT BUỘC là 4 dạng chia thì khác nhau của CÙNG một động từ đó. Giải thích hoàn toàn bằng tiếng Việt chuẩn, tuyệt đối không lẫn tiếng Trung.';
-  }
-
-  if (lower.includes('từ loại')) {
-    return 'Yêu cầu: Chọn NGẪU NHIÊN một gốc từ ngữ cảnh TOEIC công sở (ví dụ: complete, review, schedule, approve, attend, prepare, organize, manage, perform, create...) — tránh lặp lại một gốc từ quen thuộc. 4 đáp án A, B, C, D BẮT BUỘC là 4 dạng từ loại khác nhau (danh từ, động từ, tính từ, trạng từ) của CÙNG một gốc từ đó. Giải thích hoàn toàn bằng tiếng Việt chuẩn, tuyệt đối không lẫn tiếng Trung.';
-  }
-
-  if (lower.includes('giới từ') || lower.includes('liên từ')) {
-    return 'Yêu cầu: 4 đáp án A, B, C, D là các giới từ hoặc liên từ ngắn gọn phù hợp ngữ cảnh TOEIC Part 5. Giải thích hoàn toàn bằng tiếng Việt chuẩn, tuyệt đối không lẫn tiếng Trung.';
-  }
-
-  return 'Yêu cầu: Đa dạng cấu trúc mở đầu câu, 4 đáp án A, B, C, D khác biệt rõ ràng và giải thích hoàn toàn bằng tiếng Việt chuẩn, tuyệt đối không lẫn tiếng Trung.';
-};
+const buildPrompt = ({ topic, cefrLevel, toeicPart }) =>
+  `Dạng bài: Trắc nghiệm điền vào chỗ trống (${toeicPart}) | Chủ đề: ${topic} | Trình độ: ${cefrLevel}`;
 
 const aiQuestionService = {
   /**
@@ -74,8 +60,7 @@ const aiQuestionService = {
    * Gọi Ollama sinh 1 câu hỏi theo đúng prompt đã train, có tự động retry tối đa 3 lần nếu lỗi JSON/Schema/Timeout.
    */
   async generateSingleQuestion({ topic, cefrLevel = 'B1', toeicPart = 'Part5', deadline = Infinity }) {
-    const guidance = buildTopicGuidance(topic);
-    const prompt = `Dạng bài: Trắc nghiệm điền vào chỗ trống (${toeicPart}) | Chủ đề: ${topic} | Trình độ: ${cefrLevel}\n${guidance}`;
+    const prompt = buildPrompt({ topic, cefrLevel, toeicPart });
     let lastErrors = [];
 
     for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt++) {
@@ -94,7 +79,7 @@ const aiQuestionService = {
             format: 'json',
             stream: false,
             options: {
-              temperature: 0.55,
+              temperature: 0.5,
               top_p: 0.9,
               repeat_penalty: 1.15
             }
