@@ -114,11 +114,19 @@ const tests = [
       HF_REPO_ID: ''
     });
     const nb = JSON.parse(text);
-    const src = nb.cells.map((c) => c.source.join('')).join('\n');
+    assert.ok(nb.cells.every((c) => typeof c.source === 'string'), 'source của mỗi cell phải là chuỗi');
+    const src = nb.cells.map((c) => c.source).join('\n');
     assert.ok(src.includes('API_BASE = "https://api.example.com"'));
     assert.ok(src.includes('RUN_ID = "5"'));
     assert.ok(src.includes('RUN_TOKEN = "tok"en\\x"'));
     assert.ok(!src.includes('__API_BASE__') && !src.includes('__RUN_TOKEN__'));
+  }],
+
+  ['chuẩn hóa trạng thái Kaggle', () => {
+    assert.strictEqual(kaggleService.normalizeStatus('KERNEL_WORKER_STATUS_RUNNING'), 'running');
+    assert.strictEqual(kaggleService.normalizeStatus('CANCEL_ACKNOWLEDGED'), 'cancelacknowledged');
+    assert.strictEqual(kaggleService.normalizeStatus('complete'), 'complete');
+    assert.strictEqual(kaggleService.normalizeStatus('ERROR'), 'error');
   }]
 ];
 

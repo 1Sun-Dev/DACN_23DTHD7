@@ -3,10 +3,14 @@ const path = require('path');
 const axios = require('axios');
 
 /**
- * Gọi Kaggle REST API để chạy notebook huấn luyện (kernels/push) và đọc trạng thái (kernels/status).
- * Xác thực: KAGGLE_API_TOKEN (Bearer) hoặc KAGGLE_USERNAME + KAGGLE_KEY (Basic, file kaggle.json cũ).
+ * Gọi Kaggle API giống Kaggle CLI chính thức (kagglesdk):
+ *   POST https://api.kaggle.com/v1/kernels.KernelsApiService/SaveKernel            -> chạy notebook
+ *   POST https://api.kaggle.com/v1/kernels.KernelsApiService/GetKernelSessionStatus -> trạng thái
+ * (đường cũ www.kaggle.com/api/v1/kernels/push bỏ qua machineShape -> notebook chạy không có GPU)
+ * Xác thực: KAGGLE_API_TOKEN (Bearer) hoặc KAGGLE_USERNAME + KAGGLE_KEY (Basic, file kaggle.json).
  */
-const KAGGLE_API = process.env.KAGGLE_API_BASE || 'https://www.kaggle.com/api/v1';
+const KAGGLE_API = process.env.KAGGLE_API_BASE || 'https://api.kaggle.com/v1';
+const KERNELS_SERVICE = `${KAGGLE_API}/kernels.KernelsApiService`;
 const NOTEBOOK_PATH = path.resolve(__dirname, '../../kaggle/train_english_qg.ipynb');
 
 const getConfig = () => {
@@ -47,8 +51,21 @@ const buildNotebookText = (values) => {
     const escaped = JSON.stringify(String(value)).slice(1, -1);
     text = text.split(`__${key}__`).join(escaped);
   }
-  return text;
+  // Giống Kaggle CLI: server cần source của mỗi cell là 1 chuỗi (không phải mảng) và không có output
+  const nb = JSON.parse(text);
+  for (const cell of nb.cells || []) {
+    if (Array.isArray(cell.source)) cell.source = cell.source.join('');
+    if (cell.cell_type === 'code') cell.outputs = [];
+  }
+  return JSON.stringify(nb);
 };
+
+/** 'KERNEL_WORKER_STATUS_RUNNING' | 'RUNNING' | 'running' -> 'running'; 'CANCEL_ACKNOWLEDGED' -> 'cancelacknowledged' */
+const normalizeStatus = (status) =>
+  String(status || '')
+    .toLowerCase()
+    .replace(/^kernel_?worker_?status_?/, '')
+    .replace(/_/g, '');
 
 const toKaggleError = (err, action) => {
   const detail = err.response?.data?.message || err.response?.data?.error || err.message;
@@ -61,6 +78,7 @@ const kaggleService = {
   isConfigured,
   getConfig,
   buildNotebookText,
+  normalizeStatus,
 
   /**
    * Đẩy notebook lên Kaggle -> Kaggle tạo phiên bản mới và chạy toàn bộ (giống "Save & Run All").
@@ -70,7 +88,7 @@ const kaggleService = {
     const title = c.slug.split('/')[1];
     try {
       const { data } = await axios.post(
-        `${KAGGLE_API}/kernels/push`,
+        `${KERNELS_SERVICE}/SaveKernel`,
         {
           slug: c.slug,
           newTitle: title,
@@ -113,12 +131,12 @@ const kaggleService = {
     const c = getConfig();
     const [userName, kernelSlug] = c.slug.split('/');
     try {
-      const { data } = await axios.get(`${KAGGLE_API}/kernels/status`, {
-        ...authOptions(),
-        params: { userName, kernelSlug },
-        timeout: 20000
-      });
-      return { status: String(data?.status || '').toLowerCase(), failureMessage: data?.failureMessage || null };
+      const { data } = await axios.post(
+        `${KERNELS_SERVICE}/GetKernelSessionStatus`,
+        { userName, kernelSlug },
+        { ...authOptions(), timeout: 20000 }
+      );
+      return { status: normalizeStatus(data?.status), failureMessage: data?.failureMessage || null };
     } catch (err) {
       throw toKaggleError(err, 'đọc trạng thái notebook');
     }
