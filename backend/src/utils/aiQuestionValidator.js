@@ -1,4 +1,5 @@
 const schema = require('../schemas/aiQuestionSchema.json');
+const { findUnknownWords } = require('./englishWords');
 
 const VALID_TOEIC_PARTS = new Set(schema.properties.toeic_part.enum);
 const VALID_CEFR_LEVELS = new Set(schema.properties.cefr_level.enum);
@@ -169,7 +170,15 @@ const validateAiQuestion = (rawText, expectedTopic = '') => {
     errors.push('Output chứa ký tự ngôn ngữ không hợp lệ');
   }
 
-  // 2. Kiểm tra khớp chủ đề ngữ pháp (Thì động từ / Từ loại phải chia sẻ chung gốc từ)
+  // 2. Chặn đáp án có từ không tồn tại (model 3B hay tự chế dạng từ như "experiencedly")
+  for (const key of OPTION_KEYS) {
+    const unknown = findUnknownWords(normalizedOptions[key]);
+    if (unknown.length > 0) {
+      errors.push(`Đáp án ${key} có từ không có trong từ điển tiếng Anh: ${unknown.join(', ')}`);
+    }
+  }
+
+  // 3. Kiểm tra khớp chủ đề ngữ pháp (Thì động từ / Từ loại phải chia sẻ chung gốc từ)
   const normalizedExpectedTopic = String(expectedTopic || '').trim().toLowerCase();
   const requiresSharedRoot = ROOT_ALIGNED_TOPICS.some((kw) =>
     normalizedExpectedTopic.includes(kw)

@@ -20,6 +20,24 @@ const tests = [
     assert.strictEqual(res.data.correct_answer, 'B');
   }],
 
+  ['từ chối đáp án có từ tự chế ("experiencedly")', () => {
+    const q = baseQuestion();
+    q.topic = 'Từ loại';
+    q.options = { A: 'expertise', B: 'experts', C: 'experiencedly', D: 'experience' };
+    q.correct_answer = 'A';
+    const res = validateAiQuestion(JSON.stringify(q), 'Từ loại');
+    assert.strictEqual(res.valid, false);
+    assert.ok(res.errors.some((e) => e.includes('Đáp án C') && e.includes('experiencedly')), JSON.stringify(res.errors));
+  }],
+
+  ['chấp nhận cụm từ, từ gạch nối, tên riêng và dạng chia trong đáp án', () => {
+    const q = baseQuestion();
+    q.topic = 'Giới từ';
+    q.options = { A: 'in charge of', B: 'pre-event', C: 'on behalf of Ms. Okafor', D: "the company's" };
+    const res = validateAiQuestion(JSON.stringify(q), 'Giới từ');
+    assert.strictEqual(res.valid, true, JSON.stringify(res.errors));
+  }],
+
   ['parse được JSON bọc trong ```json ... ```', () => {
     const { parsed, error } = parseRawJson('```json\n{"a":1}\n```');
     assert.strictEqual(error, null);
