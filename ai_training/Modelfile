@@ -1,7 +1,18 @@
 FROM ./models/qwen2.5-3b-english-qg.Q4_K_M.gguf
 
-PARAMETER temperature 0.3
+TEMPLATE """{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{- if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ .Response }}<|im_end|>
+"""
+
+PARAMETER temperature 0.5
 PARAMETER top_p 0.9
+PARAMETER repeat_penalty 1.15
 PARAMETER num_ctx 2048
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"
 
 SYSTEM """Bạn là hệ thống AI chuyên biên soạn câu hỏi trắc nghiệm tiếng Anh. Hãy tạo 1 câu hỏi theo yêu cầu và chỉ trả về duy nhất định dạng JSON hợp lệ."""

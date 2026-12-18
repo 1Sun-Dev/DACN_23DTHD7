@@ -217,6 +217,20 @@ ollama create english-qg -f Modelfile
 
 Giáo viên vào `/admin/ai-questions` để sinh câu hỏi. Câu hỏi sinh ra ở trạng thái **chờ duyệt** và chỉ được dùng trong đề sau khi được duyệt.
 
+### Huấn luyện lại model trên Kaggle (web ↔ AI)
+
+Admin vào `/admin/ai-questions` → **Huấn luyện AI (Kaggle)**:
+
+1. **Train lại trên Kaggle**: backend tạo một lượt train cùng token riêng (hết hạn sau 24 giờ), điền token vào notebook `backend/kaggle/train_english_qg.ipynb` rồi đẩy notebook lên Kaggle bằng Kaggle API.
+2. Notebook gọi `GET /api/ai-training/runs/:id/dataset` để lấy các câu Part 5 **đã duyệt** trong DB. Chủ đề lấy từ tag study4; trình độ CEFR được ước lượng nếu đang trống. Notebook đọc thêm bộ Kaggle `tientd95/toeic-test`: teacher Qwen2.5-7B làm lại bài để loại câu sai đáp án, rồi viết lời giải tiếng Việt.
+3. Notebook train QLoRA, đánh giá, xuất GGUF và đẩy lên Hugging Face (private). Trong suốt quá trình, notebook báo tiến độ và kết quả qua `PATCH /api/ai-training/runs/:id/status`.
+4. Trên máy chạy Ollama, cài model mới:
+   ```bash
+   cd backend && npm run ai:install-model        # hoặc: npm run ai:install-model -- <run_id>
+   ```
+
+Thiết lập: điền các biến `KAGGLE_*`, `AI_TRAINING_PUBLIC_API_URL` và `HF_REPO_ID` trong `backend/.env` (xem `.env.example`). Trên Kaggle, thêm secret `HF_TOKEN` (quyền write) cho notebook. Nếu backend chưa có Kaggle API, dùng **Tạo lượt thủ công** để lấy cấu hình, dán vào notebook rồi bấm chạy. Muốn sửa notebook thì sửa `ai_training/kaggle/make_notebook.py`, rồi chạy `python ai_training/kaggle/make_notebook.py` để sinh lại file.
+
 ---
 
 ## Kiểm thử

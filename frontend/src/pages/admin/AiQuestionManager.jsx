@@ -15,6 +15,8 @@ import {
   Save
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
+import AiTrainingPanel from '../../components/admin/AiTrainingPanel';
+import useAuth from '../../hooks/useAuth';
 import aiQuestionApi from '../../services/aiQuestionApi';
 
 const PRESET_TOPICS = [
@@ -37,6 +39,7 @@ const STATUS_TABS = [
 ];
 
 const AiQuestionManager = () => {
+  const { user } = useAuth();
   // 1. Trạng thái Ollama Health
   const [health, setHealth] = useState(null);
   const [checkingHealth, setCheckingHealth] = useState(true);
@@ -438,6 +441,9 @@ const AiQuestionManager = () => {
             </div>
           )}
         </section>
+
+        {/* Huấn luyện lại model trên Kaggle (chỉ Admin) */}
+        {user?.role === 'Admin' && <AiTrainingPanel />}
 
         {/* 3. Danh sách Kiểm duyệt Human-in-the-loop (Review Queue) */}
         <section className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
