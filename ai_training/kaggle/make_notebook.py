@@ -863,7 +863,10 @@ def to_nb(cells):
         out.append(c)
     return {"cells": out,
             "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-                         "language_info": {"name": "python"}},
+                         "language_info": {"name": "python"},
+                         # Cấu hình phiên mà Kaggle đọc từ chính file notebook (giống notebook tạo trên web Kaggle)
+                         "kaggle": {"accelerator": "nvidiaTeslaT4", "isGpuEnabled": True, "isInternetEnabled": True,
+                                    "language": "python", "sourceType": "notebook"}},
             "nbformat": 4, "nbformat_minor": 5}
 
 
