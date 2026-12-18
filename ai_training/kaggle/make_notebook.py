@@ -140,6 +140,15 @@ def write_jsonl(p, rows):
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
 
 report("start", f"Notebook bắt đầu trên {torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'}")
+
+# Dừng sớm nếu Kaggle không cấp GPU / Internet (lỗi này sẽ được báo về web)
+if not torch.cuda.is_available():
+    raise RuntimeError("Notebook đang chạy KHÔNG có GPU (Accelerator = None). Kiểm tra: tài khoản Kaggle đã xác minh "
+                       "số điện thoại, còn quota GPU trong tuần, và notebook Settings → Accelerator = GPU T4 x2.")
+try:
+    requests.get("https://huggingface.co", timeout=15)
+except Exception:
+    raise RuntimeError("Notebook không có Internet. Bật Settings → Internet = On (cần tài khoản đã xác minh số điện thoại).")
 ''')
 
 # =====================================================================
