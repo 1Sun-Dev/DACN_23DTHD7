@@ -1,13 +1,7 @@
-const fs = require('fs');
+const { discardRequestUploads } = require('../utils/fileStorage');
 const lessonService = require('../services/lessonService');
 const { actorOf } = require('../services/courseAccessService');
 
-/** Bị từ chối / lỗi thì xóa các file multer vừa lưu */
-const discardUploads = (req) => {
-  Object.values(req.files || {})
-    .flat()
-    .forEach((f) => f?.path && fs.promises.unlink(f.path).catch(() => {}));
-};
 
 /**
  * Lấy danh sách bài giảng của khóa học (WBS 4.2)
@@ -64,7 +58,7 @@ const createLesson = async (req, res, next) => {
       data: newLesson
     });
   } catch (error) {
-    discardUploads(req);
+    discardRequestUploads(req);
     next(error);
   }
 };
@@ -87,7 +81,7 @@ const updateLesson = async (req, res, next) => {
       data: updated
     });
   } catch (error) {
-    discardUploads(req);
+    discardRequestUploads(req);
     next(error);
   }
 };
@@ -136,7 +130,8 @@ const bulkDeleteLessons = async (req, res, next) => {
 const downloadAttachment = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { filePath, filename } = await lessonService.getAttachmentFile(id);
+    const { url, filePath, filename } = await lessonService.getAttachmentFile(id);
+    if (url) return res.redirect(url);
 
     return res.download(filePath, filename);
   } catch (error) {

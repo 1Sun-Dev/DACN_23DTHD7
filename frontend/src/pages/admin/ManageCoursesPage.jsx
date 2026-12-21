@@ -121,8 +121,7 @@ const ManageCoursesPage = () => {
       isPublished: !!course.is_published,
     });
     setThumbnailFile(null);
-    const backendBase = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:5000';
-    setThumbnailPreview(course.thumbnail_url ? `${backendBase}${course.thumbnail_url}` : null);
+    setThumbnailPreview(getThumbnailSrc(course.thumbnail_url));
     setIsModalOpen(true);
   };
 

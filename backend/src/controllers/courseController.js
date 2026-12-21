@@ -1,11 +1,7 @@
-const fs = require('fs');
+const { discardRequestUploads } = require('../utils/fileStorage');
 const courseService = require('../services/courseService');
 const { actorOf } = require('../services/courseAccessService');
 
-/** Bị từ chối thì xóa ảnh vừa được multer lưu, tránh rác trong uploads/ */
-const discardUpload = (req) => {
-  if (req.file?.path) fs.promises.unlink(req.file.path).catch(() => {});
-};
 
 /**
  * Lấy danh sách khóa học (WBS 3.2, 3.8, 3.9, 3.10)
@@ -103,7 +99,7 @@ const updateCourse = async (req, res, next) => {
       data: updatedCourse
     });
   } catch (error) {
-    discardUpload(req);
+    discardRequestUploads(req);
     next(error);
   }
 };

@@ -1,7 +1,6 @@
-const path = require('path');
-const fs = require('fs');
 const bcrypt = require('bcryptjs');
 const profileModel = require('../models/profileModel');
+const { storedFileUrl, removeStoredFile } = require('../utils/fileStorage');
 
 const VALID_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'TOEIC', 'IELTS'];
 
@@ -122,21 +121,10 @@ const uploadAvatar = async (userId, file) => {
   }
 
   // Đường dẫn ảnh tương đối phục vụ qua express.static
-  const newAvatarUrl = `/uploads/avatars/${file.filename}`;
+  const newAvatarUrl = storedFileUrl(file);
 
-  // Xóa ảnh đại diện cũ trên ổ đĩa nếu là file cục bộ và không phải ảnh mặc định
-  const oldAvatar = userAuth.avatar_url;
-  if (oldAvatar && oldAvatar.startsWith('/uploads/avatars/')) {
-    const relativeSubPath = oldAvatar.replace(/^\//, ''); // Bỏ dấu gạch chéo đầu
-    const oldFilePath = path.join(__dirname, '../../', relativeSubPath);
-    try {
-      if (fs.existsSync(oldFilePath)) {
-        fs.unlinkSync(oldFilePath);
-      }
-    } catch (fsErr) {
-      console.warn('⚠️ [Avatar] Không thể xóa file ảnh cũ:', fsErr.message);
-    }
-  }
+  // Xóa ảnh đại diện cũ (đĩa hoặc Cloudinary); ảnh ngoài (Google...) thì bỏ qua
+  removeStoredFile(userAuth.avatar_url);
 
   // Cập nhật CSDL
   await profileModel.updateAvatar(userId, newAvatarUrl);

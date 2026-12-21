@@ -1,9 +1,9 @@
 const fs = require('fs');
-const path = require('path');
 const XLSX = require('xlsx');
 const vocabModel = require('../models/vocabModel');
 const lessonModel = require('../models/lessonModel');
 const access = require('./courseAccessService');
+const { storedFileUrl, removeStoredFile } = require('../utils/fileStorage');
 
 const httpError = (message, statusCode) => {
   const err = new Error(message);
@@ -41,16 +41,8 @@ const scopeLabel = (courseId) => (courseId ? 'khóa học này' : 'kho từ vự
 /**
  * Xóa file vật lý lưu trữ nếu tồn tại
  */
-const removeFileIfExists = (relativeUrl) => {
-  if (!relativeUrl || !relativeUrl.startsWith('/uploads/')) return;
-  const filePath = path.join(__dirname, '../../', relativeUrl);
-  if (fs.existsSync(filePath)) {
-    try {
-      fs.unlinkSync(filePath);
-    } catch (e) {
-      console.warn('Không thể xóa file:', e.message);
-    }
-  }
+const removeFileIfExists = (url) => {
+  removeStoredFile(url);
 };
 
 const vocabService = {
@@ -118,11 +110,11 @@ const vocabService = {
     let audioUrl = vocabData.audioUrl || null;
 
     if (files.image && files.image[0]) {
-      imageUrl = `/uploads/vocab-images/${files.image[0].filename}`;
+      imageUrl = storedFileUrl(files.image[0]);
     }
 
     if (files.audio && files.audio[0]) {
-      audioUrl = `/uploads/vocab-audio/${files.audio[0].filename}`;
+      audioUrl = storedFileUrl(files.audio[0]);
     }
 
     const { firstInsertId, skipped } = await vocabModel.insertUniqueInScope(courseId, [
@@ -343,13 +335,13 @@ const vocabService = {
     if (files.image && files.image[0]) {
       // Xóa ảnh cũ nếu có
       removeFileIfExists(existing.image_url);
-      imageUrl = `/uploads/vocab-images/${files.image[0].filename}`;
+      imageUrl = storedFileUrl(files.image[0]);
     }
 
     if (files.audio && files.audio[0]) {
       // Xóa audio cũ nếu có
       removeFileIfExists(existing.audio_url);
-      audioUrl = `/uploads/vocab-audio/${files.audio[0].filename}`;
+      audioUrl = storedFileUrl(files.audio[0]);
     }
 
     await vocabModel.updateVocab(id, {

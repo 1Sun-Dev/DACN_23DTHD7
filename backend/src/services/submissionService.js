@@ -1,6 +1,5 @@
-const fs = require('fs');
-const path = require('path');
 const submissionModel = require('../models/submissionModel');
+const { storedFileUrl, removeStoredFile } = require('../utils/fileStorage');
 
 /**
  * Hàm tính số lượng từ (Word Count) tự động và chuẩn hóa (WBS 8.3.4)
@@ -18,16 +17,9 @@ const countWords = (text) => {
 /**
  * Xóa file trên đĩa an toàn (không ném lỗi nếu file không tồn tại)
  */
-const safeDeleteFile = (relativeUrl) => {
-  if (!relativeUrl) return;
-  try {
-    const filePath = path.join(__dirname, '../..', relativeUrl);
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
-    }
-  } catch (err) {
-    console.warn('Không thể xóa file cũ:', err.message);
-  }
+const safeDeleteFile = (url) => {
+  // Đĩa (/uploads/...) hoặc Cloudinary; chạy nền, không chặn request
+  removeStoredFile(url);
 };
 
 const submissionService = {
@@ -128,13 +120,13 @@ const submissionService = {
     const exercise = await submissionModel.findExerciseById(exerciseId);
     if (!exercise) {
       // Dọn file vừa upload nếu exercise không tồn tại
-      safeDeleteFile(`/uploads/speaking-submissions/${file.filename}`);
+      safeDeleteFile(storedFileUrl(file));
       const error = new Error('Bài tập không tồn tại trong hệ thống');
       error.statusCode = 404;
       throw error;
     }
 
-    const speakingAudioUrl = `/uploads/speaking-submissions/${file.filename}`;
+    const speakingAudioUrl = storedFileUrl(file);
     const duration = Math.max(0, parseInt(audioDurationSeconds, 10) || 0);
 
     const submissionId = await submissionModel.createSubmission({
@@ -156,7 +148,7 @@ const submissionService = {
   async updateSubmission(id, user, data, file = null) {
     const submission = await submissionModel.findSubmissionById(id);
     if (!submission) {
-      if (file) safeDeleteFile(`/uploads/speaking-submissions/${file.filename}`);
+      if (file) safeDeleteFile(storedFileUrl(file));
       const error = new Error('Không tìm thấy bài nộp');
       error.statusCode = 404;
       throw error;
@@ -164,7 +156,7 @@ const submissionService = {
 
     // Học viên chỉ được sửa bài của mình
     if (!['Admin', 'Teacher'].includes(user.role) && submission.user_id !== user.userId) {
-      if (file) safeDeleteFile(`/uploads/speaking-submissions/${file.filename}`);
+      if (file) safeDeleteFile(storedFileUrl(file));
       const error = new Error('Bạn không có quyền chỉnh sửa bài nộp này');
       error.statusCode = 403;
       throw error;
@@ -172,7 +164,7 @@ const submissionService = {
 
     // Kiểm tra trạng thái: Không cho phép sửa nếu đã chấm điểm
     if (submission.status === 'graded') {
-      if (file) safeDeleteFile(`/uploads/speaking-submissions/${file.filename}`);
+      if (file) safeDeleteFile(storedFileUrl(file));
       const error = new Error('Bài nộp đã được chấm điểm, không thể chỉnh sửa lại nội dung');
       error.statusCode = 400;
       throw error;
@@ -194,7 +186,7 @@ const submissionService = {
       if (file) {
         // Xóa file âm thanh cũ
         safeDeleteFile(submission.speaking_audio_url);
-        updatePayload.speakingAudioUrl = `/uploads/speaking-submissions/${file.filename}`;
+        updatePayload.speakingAudioUrl = storedFileUrl(file);
       }
       if (data.audioDurationSeconds !== undefined) {
         updatePayload.audioDurationSeconds = Math.max(0, parseInt(data.audioDurationSeconds, 10) || 0);

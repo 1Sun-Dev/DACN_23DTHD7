@@ -1,22 +1,11 @@
-const fs = require('fs');
-const path = require('path');
 const discussionModel = require('../models/discussionModel');
-const { directories } = require('../middlewares/uploadMiddleware');
+const { storedFileUrl, removeStoredFile } = require('../utils/fileStorage');
 
 /**
  * Xóa file ảnh đính kèm thảo luận trên đĩa khi bình luận bị xóa hoặc cập nhật ảnh mới
  */
 const removeAttachmentFile = (attachmentUrl) => {
-  if (!attachmentUrl) return;
-  try {
-    const filename = path.basename(attachmentUrl);
-    const filePath = path.join(directories.discussions, filename);
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
-    }
-  } catch (err) {
-    console.warn('Không thể xóa file ảnh thảo luận cũ:', err.message);
-  }
+  removeStoredFile(attachmentUrl);
 };
 
 const discussionService = {
@@ -101,13 +90,13 @@ const discussionService = {
     const lesson = await discussionModel.findLessonById(lessonId);
     if (!lesson) {
       // Dọn dẹp file vừa tải lên nếu bài giảng không tồn tại
-      if (file) removeAttachmentFile(file.filename);
+      if (file) removeAttachmentFile(storedFileUrl(file));
       const err = new Error('Không tìm thấy bài giảng');
       err.statusCode = 404;
       throw err;
     }
 
-    const attachment_image_url = file ? `/uploads/discussions/${file.filename}` : null;
+    const attachment_image_url = file ? storedFileUrl(file) : null;
 
     const insertId = await discussionModel.create({
       lesson_id: lessonId,
@@ -136,13 +125,13 @@ const discussionService = {
 
     const parentComment = await discussionModel.findById(commentId);
     if (!parentComment) {
-      if (file) removeAttachmentFile(file.filename);
+      if (file) removeAttachmentFile(storedFileUrl(file));
       const err = new Error('Không tìm thấy bình luận gốc cần trả lời');
       err.statusCode = 404;
       throw err;
     }
 
-    const attachment_image_url = file ? `/uploads/discussions/${file.filename}` : null;
+    const attachment_image_url = file ? storedFileUrl(file) : null;
 
     // Nếu bình luận cha là một reply, gắn trực tiếp vào root parent để giữ phân cấp 2 cấp chuẩn
     const effectiveParentId = parentComment.parent_id ? parentComment.parent_id : parentComment.id;
@@ -171,7 +160,7 @@ const discussionService = {
 
     const discussion = await discussionModel.findById(id);
     if (!discussion) {
-      if (file) removeAttachmentFile(file.filename);
+      if (file) removeAttachmentFile(storedFileUrl(file));
       const err = new Error('Không tìm thấy bình luận');
       err.statusCode = 404;
       throw err;
@@ -179,7 +168,7 @@ const discussionService = {
 
     // Chỉ chủ sở hữu mới có quyền chỉnh sửa bình luận
     if (discussion.user_id !== Number(userId)) {
-      if (file) removeAttachmentFile(file.filename);
+      if (file) removeAttachmentFile(storedFileUrl(file));
       const err = new Error('Bạn chỉ có quyền chỉnh sửa bình luận của chính mình');
       err.statusCode = 403;
       throw err;
@@ -191,7 +180,7 @@ const discussionService = {
       if (discussion.attachment_image_url) {
         removeAttachmentFile(discussion.attachment_image_url);
       }
-      attachment_image_url = `/uploads/discussions/${file.filename}`;
+      attachment_image_url = storedFileUrl(file);
     }
 
     await discussionModel.update(id, {

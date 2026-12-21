@@ -1,9 +1,8 @@
-const fs = require('fs');
-const path = require('path');
 const courseModel = require('../models/courseModel');
 const courseTeacherModel = require('../models/courseTeacherModel');
 const userModel = require('../models/userModel');
 const access = require('./courseAccessService');
+const { storedFileUrl, removeStoredFile } = require('../utils/fileStorage');
 
 const VALID_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'TOEIC', 'IELTS'];
 
@@ -93,7 +92,7 @@ const createCourse = async ({ title, description, level, isPublished }, file, ac
     throw error;
   }
 
-  const thumbnailUrl = file ? `/uploads/thumbnails/${file.filename}` : null;
+  const thumbnailUrl = file ? storedFileUrl(file) : null;
   const isPub = isPublished === 'true' || isPublished === true || isPublished === 1;
 
   const course = await courseModel.create({
@@ -160,19 +159,10 @@ const updateCourse = async (id, updateData, file, actor = null) => {
   }
 
   if (file) {
-    payload.thumbnailUrl = `/uploads/thumbnails/${file.filename}`;
+    payload.thumbnailUrl = storedFileUrl(file);
 
-    // Xóa ảnh cũ nếu có
-    if (existingCourse.thumbnail_url && existingCourse.thumbnail_url.startsWith('/uploads/')) {
-      const oldFilePath = path.join(__dirname, '../../', existingCourse.thumbnail_url);
-      if (fs.existsSync(oldFilePath)) {
-        try {
-          fs.unlinkSync(oldFilePath);
-        } catch {
-          // Bỏ qua lỗi xóa file cũ
-        }
-      }
-    }
+    // Xóa ảnh cũ (đĩa hoặc Cloudinary)
+    removeStoredFile(existingCourse.thumbnail_url);
   }
 
   return await courseModel.update(courseId, payload);
@@ -197,17 +187,7 @@ const deleteCourse = async (id, actor = null) => {
   }
   await access.assertCanManageCourse(actor, courseId);
 
-  // Xóa ảnh đại diện vật lý nếu có
-  if (existingCourse.thumbnail_url && existingCourse.thumbnail_url.startsWith('/uploads/')) {
-    const filePath = path.join(__dirname, '../../', existingCourse.thumbnail_url);
-    if (fs.existsSync(filePath)) {
-      try {
-        fs.unlinkSync(filePath);
-      } catch {
-        // Bỏ qua
-      }
-    }
-  }
+  removeStoredFile(existingCourse.thumbnail_url);
 
   return await courseModel.deleteById(courseId);
 };

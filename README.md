@@ -140,6 +140,8 @@ Sau đó đăng xuất rồi đăng nhập lại.
 | `EXAM_SOURCE_URL` | Feed JSON cho nút "Đồng bộ từ feed JSON" (mặc định là mock nội bộ) |
 | `EXAM_SYNC_INTERVAL_MINUTES` | Tự động đồng bộ feed mỗi N phút (trống = tắt, tối thiểu 5) |
 | `EXAM_SYNC_WEBHOOK_SECRET` | Khóa của webhook đồng bộ đề (trống = tắt, tối thiểu 16 ký tự) |
+| `CLOUDINARY_URL` | Lưu file tải lên trên Cloudinary (`cloudinary://key:secret@cloud`). **Bắt buộc trên Render**; trống = lưu vào `backend/uploads` |
+| `CLOUDINARY_FOLDER` | Thư mục gốc trên Cloudinary (mặc định `vibeenglish`) |
 
 ### `frontend/.env`
 | Biến | Ý nghĩa |
@@ -304,6 +306,7 @@ DB_NAME=course_access_test npm run test:course-access   # phân quyền khóa h�
 
 # Không cần DB
 npm run test:admin-users      # phân quyền, khóa / mở khóa (dữ liệu giả)
+npm run test:file-storage     # lưu file: đĩa / Cloudinary (giả lập, không gọi mạng)
 npm run test:exam-sync-auto   # lịch, webhook, CLI đồng bộ đề (dữ liệu giả)
 npm run test:exam-feed
 npm run test:study4-parser
@@ -329,6 +332,16 @@ npm run build
 | Database | Aiven MySQL | Chạy từng migration mới (xem mục trên) trước khi deploy code dùng tới nó |
 
 Ollama chạy trên máy cá nhân, nên tính năng sinh câu hỏi AI chỉ dùng được khi backend gọi tới được máy chủ Ollama.
+
+### Lưu file tải lên (Cloudinary)
+
+Render gói free **xóa sạch ổ đĩa mỗi lần deploy hoặc khởi động lại**, nên file lưu trong `backend/uploads` sẽ mất (ảnh khóa học báo 404). Trên Render phải đặt `CLOUDINARY_URL`:
+
+1. Tạo tài khoản miễn phí tại cloudinary.com → **Dashboard** → copy **API environment variable** (`cloudinary://...`).
+2. Render → service backend → **Environment** → thêm `CLOUDINARY_URL` = giá trị trên → lưu (Render tự deploy lại).
+3. Nếu bài giảng có tài liệu PDF: Cloudinary → **Settings → Security** → bật **Allow delivery of PDF and ZIP files** (tài khoản mới mặc định chặn tải PDF).
+
+Từ đó mọi file mới (ảnh khóa học, avatar, video/audio/tài liệu bài giảng, ảnh/audio từ vựng, bài nói, ảnh thảo luận) được đẩy lên Cloudinary và DB lưu URL `https://res.cloudinary.com/...`; sửa/xóa sẽ xóa luôn file cũ trên Cloudinary. File đã mất trước đó cần tải lên lại. Chạy local không đặt biến này thì vẫn lưu vào `backend/uploads` như cũ.
 
 ---
 

@@ -3,6 +3,7 @@ const path = require('path');
 const lessonModel = require('../models/lessonModel');
 const courseModel = require('../models/courseModel');
 const access = require('./courseAccessService');
+const { storedFileUrl, removeStoredFile } = require('../utils/fileStorage');
 
 /**
  * Lấy danh sách bài giảng của khóa học (WBS 4.2)
@@ -88,13 +89,13 @@ const createLesson = async (data, files, actor = null) => {
 
   if (files) {
     if (files.video && files.video.length > 0) {
-      videoUrl = `/uploads/media/${files.video[0].filename}`;
+      videoUrl = storedFileUrl(files.video[0]);
     }
     if (files.audio && files.audio.length > 0) {
-      audioUrl = `/uploads/media/${files.audio[0].filename}`;
+      audioUrl = storedFileUrl(files.audio[0]);
     }
     if (files.attachment && files.attachment.length > 0) {
-      attachmentUrl = `/uploads/documents/${files.attachment[0].filename}`;
+      attachmentUrl = storedFileUrl(files.attachment[0]);
     }
   }
 
@@ -171,15 +172,15 @@ const updateLesson = async (idRaw, data, files, actor = null) => {
   // Xử lý upload file mới & dọn dẹp file cũ
   if (files) {
     if (files.video && files.video.length > 0) {
-      payload.videoUrl = `/uploads/media/${files.video[0].filename}`;
+      payload.videoUrl = storedFileUrl(files.video[0]);
       removePhysicalFile(existing.video_url);
     }
     if (files.audio && files.audio.length > 0) {
-      payload.audioUrl = `/uploads/media/${files.audio[0].filename}`;
+      payload.audioUrl = storedFileUrl(files.audio[0]);
       removePhysicalFile(existing.audio_url);
     }
     if (files.attachment && files.attachment.length > 0) {
-      payload.attachmentUrl = `/uploads/documents/${files.attachment[0].filename}`;
+      payload.attachmentUrl = storedFileUrl(files.attachment[0]);
       removePhysicalFile(existing.attachment_url);
     }
   }
@@ -248,6 +249,11 @@ const getAttachmentFile = async (idRaw) => {
     throw error;
   }
 
+  // Tài liệu trên Cloudinary: trả URL để controller chuyển hướng
+  if (/^https?:\/\//.test(lesson.attachment_url)) {
+    return { url: lesson.attachment_url };
+  }
+
   const filePath = path.join(__dirname, '../../', lesson.attachment_url);
   if (!fs.existsSync(filePath)) {
     const error = new Error('File tài liệu đính kèm không tồn tại trên hệ thống máy chủ');
@@ -264,17 +270,8 @@ const getAttachmentFile = async (idRaw) => {
 /**
  * Xóa file vật lý trên disk
  */
-const removePhysicalFile = (relativeUrl) => {
-  if (relativeUrl && relativeUrl.startsWith('/uploads/')) {
-    const fullPath = path.join(__dirname, '../../', relativeUrl);
-    if (fs.existsSync(fullPath)) {
-      try {
-        fs.unlinkSync(fullPath);
-      } catch {
-        // Bỏ qua lỗi xóa file
-      }
-    }
-  }
+const removePhysicalFile = (url) => {
+  removeStoredFile(url);
 };
 
 // =========================================================================

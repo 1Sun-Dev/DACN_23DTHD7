@@ -1,6 +1,7 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { withPersist } = require('../utils/fileStorage');
 
 // Đảm bảo các thư mục upload tồn tại
 const directories = {
@@ -358,14 +359,16 @@ const uploadStudy4Html = (req, res, next) => {
   });
 };
 
+// File người dùng tải lên đi qua withPersist: có Cloudinary thì đẩy lên mây (Render xóa đĩa mỗi lần deploy).
+// File Excel import chỉ đọc rồi xóa ngay nên giữ trên đĩa.
 module.exports = {
   directories,
   uploadStudy4Html,
-  uploadThumbnail,
-  uploadLessonFiles,
-  uploadVocabFiles,
+  uploadThumbnail: withPersist(uploadThumbnail),
+  uploadLessonFiles: withPersist(uploadLessonFiles),
+  uploadVocabFiles: withPersist(uploadVocabFiles),
   uploadExcelFile,
-  uploadSpeakingSubmission,
-  uploadDiscussionAttachment,
-  uploadAvatar
+  uploadSpeakingSubmission: withPersist(uploadSpeakingSubmission),
+  uploadDiscussionAttachment: withPersist(uploadDiscussionAttachment),
+  uploadAvatar: withPersist(uploadAvatar)
 };

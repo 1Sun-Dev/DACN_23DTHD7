@@ -8,20 +8,25 @@ const { uploadDiscussionAttachment } = require('../middlewares/uploadMiddleware'
 /**
  * Middleware bọc upload linh hoạt cho phép trường file có tên là 'attachment' hoặc 'image'
  */
+const [receiveDiscussionFiles, persistDiscussionFiles] = uploadDiscussionAttachment.fields([
+  { name: 'attachment', maxCount: 1 },
+  { name: 'image', maxCount: 1 }
+]);
 const handleDiscussionUpload = (req, res, next) => {
-  uploadDiscussionAttachment.fields([
-    { name: 'attachment', maxCount: 1 },
-    { name: 'image', maxCount: 1 }
-  ])(req, res, (err) => {
+  receiveDiscussionFiles(req, res, (err) => {
     if (err) return next(err);
-    if (req.files) {
-      if (req.files.attachment && req.files.attachment[0]) {
-        req.file = req.files.attachment[0];
-      } else if (req.files.image && req.files.image[0]) {
-        req.file = req.files.image[0];
+    // Đẩy lên Cloudinary (nếu có cấu hình) trước khi controller đọc URL
+    persistDiscussionFiles(req, res, (persistErr) => {
+      if (persistErr) return next(persistErr);
+      if (req.files) {
+        if (req.files.attachment && req.files.attachment[0]) {
+          req.file = req.files.attachment[0];
+        } else if (req.files.image && req.files.image[0]) {
+          req.file = req.files.image[0];
+        }
       }
-    }
-    next();
+      next();
+    });
   });
 };
 

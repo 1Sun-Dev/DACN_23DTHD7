@@ -1,12 +1,7 @@
-const fs = require('fs');
+const { discardRequestUploads } = require('../utils/fileStorage');
 const vocabService = require('../services/vocabService');
 const { actorOf } = require('../services/courseAccessService');
 
-const discardUploads = (req) => {
-  Object.values(req.files || {})
-    .flat()
-    .forEach((f) => f?.path && fs.promises.unlink(f.path).catch(() => {}));
-};
 
 const vocabController = {
   /**
@@ -59,7 +54,7 @@ const vocabController = {
         data: vocab
       });
     } catch (err) {
-      discardUploads(req);
+      discardRequestUploads(req);
       next(err);
     }
   },
@@ -109,7 +104,7 @@ const vocabController = {
         data: vocab
       });
     } catch (err) {
-      discardUploads(req);
+      discardRequestUploads(req);
       next(err);
     }
   },

@@ -30,7 +30,8 @@
     "ai:install-model": "node src/scripts/installTrainedModel.js",
     "exam:sync": "node src/scripts/syncExams.js",
     "db:migrate-course-teachers": "node src/scripts/migrateCourseTeachers.js",
-    "test:course-access": "node tests/courseAccess.test.js"
+    "test:course-access": "node tests/courseAccess.test.js",
+    "test:file-storage": "node tests/fileStorage.test.js"
   },
   "keywords": [],
   "type": "commonjs",
@@ -39,6 +40,7 @@
     "axios": "^1.21.1",
     "bcryptjs": "^3.0.3",
     "cheerio": "^1.2.0",
+    "cloudinary": "^2.12.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.8",
     "express": "^5.3.0",
