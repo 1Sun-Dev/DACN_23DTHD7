@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import ImageWithFallback from '../../components/common/ImageWithFallback';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -381,11 +382,7 @@ const ManageCoursesPage = () => {
                         </td>
                         <td className="px-4 py-3 flex items-center space-x-3">
                           <div className="w-12 h-10 rounded-lg bg-slate-100 overflow-hidden shrink-0 border border-slate-200 flex items-center justify-center">
-                            {thumb ? (
-                              <img src={thumb} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              <BookOpen className="w-5 h-5 text-slate-400" />
-                            )}
+                            <ImageWithFallback src={thumb} alt="" className="w-full h-full object-cover" fallback={<BookOpen className="w-5 h-5 text-slate-400" />} />
                           </div>
                           <div>
                             <div className="font-semibold text-slate-900 line-clamp-1">

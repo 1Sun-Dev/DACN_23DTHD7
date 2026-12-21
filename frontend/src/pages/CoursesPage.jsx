@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import ImageWithFallback from '../components/common/ImageWithFallback';
 import { Link } from 'react-router-dom';
 import { Search, BookOpen, Layers, ArrowRight, Loader2, Sparkles, Filter } from 'lucide-react';
 import Navbar from '../components/Navbar';
@@ -209,18 +210,10 @@ const CoursesPage = () => {
                 >
                   {/* Thumbnail / Header */}
                   <div className="h-48 w-full bg-slate-100 relative overflow-hidden flex items-center justify-center">
-                    {thumbSrc ? (
-                      <img
-                        src={thumbSrc}
-                        alt={course.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-blue-500 to-indigo-600 flex flex-col items-center justify-center text-white p-4 text-center">
+                    <ImageWithFallback src={thumbSrc} alt={course.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" fallback={<div className="w-full h-full bg-gradient-to-br from-blue-500 to-indigo-600 flex flex-col items-center justify-center text-white p-4 text-center">
                         <BookOpen className="w-12 h-12 opacity-80 mb-2" />
                         <span className="font-bold text-lg">{course.level} English</span>
-                      </div>
-                    )}
+                      </div>} />
                     <span
                       className={`absolute top-3 left-3 text-xs font-bold px-2.5 py-1 rounded-md border shadow-xs ${badgeClass}`}
                     >

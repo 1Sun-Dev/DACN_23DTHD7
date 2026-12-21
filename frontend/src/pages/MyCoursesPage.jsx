@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import ImageWithFallback from '../components/common/ImageWithFallback';
 import { Link } from 'react-router-dom';
 import { BookMarked, BookOpen, ArrowRight, Loader2, Award } from 'lucide-react';
 import Navbar from '../components/Navbar';
@@ -88,13 +89,9 @@ const MyCoursesPage = () => {
                 >
                   <div>
                     <div className="h-44 bg-slate-100 relative overflow-hidden flex items-center justify-center">
-                      {thumb ? (
-                        <img src={thumb} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white">
+                      <ImageWithFallback src={thumb} alt="" className="w-full h-full object-cover" fallback={<div className="w-full h-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white">
                           <BookOpen className="w-10 h-10 opacity-70" />
-                        </div>
-                      )}
+                        </div>} />
                       <span className="absolute top-3 left-3 bg-white/95 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-md shadow-xs">
                         Trình độ {item.level}
                       </span>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import ImageWithFallback from '../components/common/ImageWithFallback';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -162,18 +163,10 @@ const CourseDetailPage = () => {
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-3">
           {/* Thumbnail column */}
           <div className="h-64 md:h-auto bg-slate-100 relative flex items-center justify-center">
-            {thumbSrc ? (
-              <img
-                src={thumbSrc}
-                alt={course.title}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-blue-600 to-indigo-700 flex flex-col items-center justify-center text-white p-6 text-center">
+            <ImageWithFallback src={thumbSrc} alt={course.title} className="w-full h-full object-cover" fallback={<div className="w-full h-full bg-gradient-to-br from-blue-600 to-indigo-700 flex flex-col items-center justify-center text-white p-6 text-center">
                 <BookOpen className="w-16 h-16 opacity-80 mb-3" />
                 <span className="font-bold text-2xl">{course.level} English</span>
-              </div>
-            )}
+              </div>} />
             <span className="absolute top-4 left-4 bg-white/90 text-blue-800 text-xs font-bold px-3 py-1 rounded-full shadow-xs backdrop-blur-xs">
               Trình độ {course.level}
             </span>
