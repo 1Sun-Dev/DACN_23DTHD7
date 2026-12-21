@@ -13,6 +13,7 @@ const vocabModel = {
     keyword,
     status,
     userId,
+    manageableBy,
     page = 1,
     limit = 20
   }) {
@@ -20,6 +21,7 @@ const vocabModel = {
       FROM vocabularies v
       LEFT JOIN course_topics ct ON v.topic_id = ct.id
       LEFT JOIN courses c ON v.course_id = c.id
+      LEFT JOIN users cu ON cu.id = v.created_by
     `;
 
     const params = [];
@@ -52,6 +54,15 @@ const vocabModel = {
       countParams.push(searchTerm, searchTerm);
     }
 
+    // Chỉ từ giáo viên này được sửa: thuộc khóa mình phụ trách hoặc do mình thêm vào kho chung
+    if (manageableBy) {
+      whereClauses.push(
+        '(v.course_id IN (SELECT course_id FROM course_teachers WHERE teacher_id = ?) OR (v.course_id IS NULL AND v.created_by = ?))'
+      );
+      params.push(Number(manageableBy), Number(manageableBy));
+      countParams.push(Number(manageableBy), Number(manageableBy));
+    }
+
     if (userId && status) {
       if (status === 'mastered') {
         whereClauses.push("uvs.status = 'mastered'");
@@ -82,6 +93,8 @@ const vocabModel = {
         v.example_vi,
         v.audio_url,
         v.image_url,
+        v.created_by,
+        COALESCE(cu.full_name, cu.username) AS created_by_name,
         v.created_at,
         v.updated_at,
         ct.title AS topic_title,
@@ -121,6 +134,8 @@ const vocabModel = {
         v.example_vi,
         v.audio_url,
         v.image_url,
+        v.created_by,
+        COALESCE(cu.full_name, cu.username) AS created_by_name,
         v.created_at,
         v.updated_at,
         ct.title AS topic_title,
@@ -129,6 +144,7 @@ const vocabModel = {
       FROM vocabularies v
       LEFT JOIN course_topics ct ON v.topic_id = ct.id
       LEFT JOIN courses c ON v.course_id = c.id
+      LEFT JOIN users cu ON cu.id = v.created_by
     `;
 
     const params = [];
@@ -145,100 +161,104 @@ const vocabModel = {
   },
 
   /**
-   * Thêm mới 1 từ vựng (WBS 5.3)
+   * Thêm từ vựng, bỏ qua những từ đã có trong cùng phạm vi (cùng khóa học, hoặc kho chung khi courseId = null).
+   * Khóa GET_LOCK theo phạm vi để 2 người import cùng lúc không tạo ra bản trùng.
+   * @param {number|null} courseId phạm vi
+   * @param {Array<Object>} vocabList đã chuẩn hóa, không trùng nhau trong danh sách
+   * @returns {Promise<{ insertedCount: number, firstInsertId: number|null, skipped: Array<{ word: string, existingId: number }> }>}
    */
-  async createVocab(vocabData) {
-    const {
-      courseId,
-      topicId,
-      word,
-      partOfSpeech,
-      ipa,
-      meaningVi,
-      exampleEn,
-      exampleVi,
-      audioUrl,
-      imageUrl
-    } = vocabData;
+  async insertUniqueInScope(courseId, vocabList) {
+    if (!vocabList || vocabList.length === 0) return { insertedCount: 0, firstInsertId: null, skipped: [] };
 
-    const sql = `
-      INSERT INTO vocabularies (
-        course_id,
-        topic_id,
-        word,
-        part_of_speech,
-        ipa,
-        meaning_vi,
-        example_en,
-        example_vi,
-        audio_url,
-        image_url
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-
-    const [result] = await pool.query(sql, [
-      courseId || null,
-      topicId || null,
-      word,
-      partOfSpeech || null,
-      ipa || null,
-      meaningVi,
-      exampleEn || null,
-      exampleVi || null,
-      audioUrl || null,
-      imageUrl || null
-    ]);
-
-    return result.insertId;
-  },
-
-  /**
-   * Import nhiều từ vựng từ Excel/CSV trong 1 Database Transaction (WBS 5.4)
-   */
-  async bulkInsertVocab(vocabList) {
-    if (!vocabList || vocabList.length === 0) return 0;
-
+    const lockName = `vocab_scope_${courseId || 0}`;
     const connection = await pool.getConnection();
+    let locked = false;
     try {
-      await connection.beginTransaction();
+      const [[{ ok }]] = await connection.query('SELECT GET_LOCK(?, 10) AS ok', [lockName]);
+      if (ok !== 1) {
+        const err = new Error('Đang có người khác thêm từ vựng vào cùng khóa học, vui lòng thử lại sau ít giây');
+        err.statusCode = 409;
+        throw err;
+      }
+      locked = true;
 
-      const sql = `
-        INSERT INTO vocabularies (
-          course_id,
-          topic_id,
-          word,
-          part_of_speech,
-          ipa,
-          meaning_vi,
-          example_en,
-          example_vi,
-          audio_url,
-          image_url
-        ) VALUES ?
-      `;
+      // So sánh theo collation utf8mb4_unicode_ci: không phân biệt hoa/thường
+      const existing = new Map();
+      const words = vocabList.map((v) => v.word);
+      for (let i = 0; i < words.length; i += 500) {
+        const [rows] = await connection.query(
+          'SELECT id, word FROM vocabularies WHERE course_id <=> ? AND word IN (?)',
+          [courseId || null, words.slice(i, i + 500)]
+        );
+        rows.forEach((r) => existing.set(r.word.trim().toLowerCase(), r.id));
+      }
 
-      const values = vocabList.map((item) => [
-        item.courseId || null,
-        item.topicId || null,
-        item.word,
-        item.partOfSpeech || null,
-        item.ipa || null,
-        item.meaningVi,
-        item.exampleEn || null,
-        item.exampleVi || null,
-        item.audioUrl || null,
-        item.imageUrl || null
-      ]);
+      const skipped = [];
+      const fresh = [];
+      vocabList.forEach((item) => {
+        const id = existing.get(item.word.toLowerCase());
+        if (id) skipped.push({ word: item.word, existingId: id });
+        else fresh.push(item);
+      });
 
-      const [result] = await connection.query(sql, [values]);
-      await connection.commit();
-      return result.affectedRows;
-    } catch (err) {
-      await connection.rollback();
-      throw err;
+      let insertedCount = 0;
+      let firstInsertId = null;
+      if (fresh.length > 0) {
+        await connection.beginTransaction();
+        try {
+          const values = fresh.map((item) => [
+            item.courseId || null,
+            item.topicId || null,
+            item.word,
+            item.partOfSpeech || null,
+            item.ipa || null,
+            item.meaningVi,
+            item.exampleEn || null,
+            item.exampleVi || null,
+            item.audioUrl || null,
+            item.imageUrl || null,
+            item.createdBy || null
+          ]);
+          const [result] = await connection.query(
+            `INSERT INTO vocabularies (
+               course_id, topic_id, word, part_of_speech, ipa, meaning_vi,
+               example_en, example_vi, audio_url, image_url, created_by
+             ) VALUES ?`,
+            [values]
+          );
+          await connection.commit();
+          insertedCount = result.affectedRows;
+          firstInsertId = result.insertId;
+        } catch (err) {
+          await connection.rollback();
+          throw err;
+        }
+      }
+
+      return { insertedCount, firstInsertId, skipped };
     } finally {
+      if (locked) await connection.query('SELECT RELEASE_LOCK(?)', [lockName]).catch(() => {});
       connection.release();
     }
+  },
+
+  /** Từ khác (khác id) cùng phạm vi đã có chữ này chưa */
+  async findDuplicateInScope(courseId, word, excludeId = null) {
+    const [rows] = await pool.query(
+      'SELECT id, word FROM vocabularies WHERE course_id <=> ? AND word = ? AND id <> ? LIMIT 1',
+      [courseId || null, word, Number(excludeId) || 0]
+    );
+    return rows[0] || null;
+  },
+
+  /** Thông tin tối thiểu để kiểm tra quyền khi xóa nhiều */
+  async findOwnershipByIds(ids) {
+    if (!ids.length) return [];
+    const [rows] = await pool.query(
+      'SELECT id, word, course_id, created_by FROM vocabularies WHERE id IN (?)',
+      [ids.map(Number)]
+    );
+    return rows;
   },
 
   /**

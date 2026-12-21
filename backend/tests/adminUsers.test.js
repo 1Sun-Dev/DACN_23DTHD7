@@ -9,6 +9,7 @@ const jwt = require('jsonwebtoken');
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_secret';
 const app = require('../src/app');
 const adminUserModel = require('../src/models/adminUserModel');
+const courseTeacherModel = require('../src/models/courseTeacherModel');
 const { setAccountLookup } = require('../src/middlewares/authMiddleware');
 
 // ---- DB giả ----
@@ -42,10 +43,13 @@ Object.assign(adminUserModel, {
   },
   async findUser(id) { return users.has(id) ? { ...users.get(id) } : null; },
   async getActivity() { return { enrollments: 2, submissions: 1, exam_attempts: 0, discussions: 3 }; },
+  async listEnrollments() { return [{ id: 7, title: 'Khóa A', level: 'A1', progress_percentage: 40 }]; },
   async countActiveAdmins() { return [...users.values()].filter((u) => u.role === 'Admin' && u.is_active).length; },
   async updateRole(id, role) { users.get(id).role = role; },
   async updateActive(id, isActive) { users.get(id).is_active = isActive ? 1 : 0; }
 });
+
+courseTeacherModel.listCoursesOfTeacher = async () => [{ id: 7, title: 'Khóa A', assignment: 'assigned' }];
 
 const tokenFor = (id, role) => jwt.sign({ userId: id, email: `u${id}@test.com`, role }, process.env.JWT_SECRET);
 
@@ -89,6 +93,10 @@ const tests = [
   ['xem chi tiết kèm số liệu hoạt động; id lạ → 404, id sai định dạng → 400', async () => {
     const res = await call('GET', '/api/admin/users/3', admin());
     assert.strictEqual(res.body.data.activity.discussions, 3);
+    assert.strictEqual(res.body.data.enrolledCourses[0].title, 'Khóa A');
+    assert.deepStrictEqual(res.body.data.teachingCourses, []); // học viên không phụ trách khóa nào
+    const teacher = await call('GET', '/api/admin/users/2', admin());
+    assert.strictEqual(teacher.body.data.teachingCourses[0].assignment, 'assigned');
     assert.strictEqual((await call('GET', '/api/admin/users/999', admin())).status, 404);
     assert.strictEqual((await call('GET', '/api/admin/users/abc', admin())).status, 400);
   }],

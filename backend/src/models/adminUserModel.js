@@ -31,7 +31,11 @@ const adminUserModel = {
     const offset = (page - 1) * limit;
 
     const [rows] = await pool.query(
-      `SELECT ${USER_COLUMNS} FROM users u ${whereSql} ORDER BY u.created_at DESC, u.id DESC LIMIT ? OFFSET ?`,
+      `SELECT ${USER_COLUMNS},
+              (SELECT COUNT(*) FROM enrollments e WHERE e.user_id = u.id) AS enrolled_count,
+              (SELECT COUNT(*) FROM course_teachers ct WHERE ct.teacher_id = u.id) AS teaching_count
+         FROM users u ${whereSql}
+        ORDER BY u.created_at DESC, u.id DESC LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
     const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM users u ${whereSql}`, params);
@@ -75,6 +79,19 @@ const adminUserModel = {
       exam_attempts: await count('SELECT COUNT(*) AS n FROM exam_attempts WHERE user_id = ?'),
       discussions: await count('SELECT COUNT(*) AS n FROM lesson_discussions WHERE user_id = ?')
     };
+  },
+
+  /** Khóa học tài khoản đang theo học, kèm tiến độ */
+  async listEnrollments(id) {
+    const [rows] = await pool.query(
+      `SELECT c.id, c.title, c.level, c.is_published, e.progress_percentage, e.enrolled_at
+         FROM enrollments e
+         JOIN courses c ON c.id = e.course_id
+        WHERE e.user_id = ?
+        ORDER BY e.enrolled_at DESC`,
+      [id]
+    );
+    return rows.map((r) => ({ ...r, progress_percentage: Number(r.progress_percentage) }));
   },
 
   /** Số Admin đang hoạt động (để không khóa / hạ quyền Admin cuối cùng) */

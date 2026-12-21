@@ -12,11 +12,16 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Video
+  Video,
+  Lock,
+  UserPlus
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import courseService from '../../services/courseService';
 import useAuth from '../../hooks/useAuth';
+import AssignTeachersModal from '../../components/admin/AssignTeachersModal';
+
+const teacherName = (t) => t.full_name || t.username || t.email;
 
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'TOEIC', 'IELTS'];
 
@@ -29,6 +34,10 @@ const ManageCoursesPage = () => {
   const [keyword, setKeyword] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const isAdmin = user?.role === 'Admin';
+  // Giáo viên mặc định chỉ xem khóa mình phụ trách
+  const [scope, setScope] = useState('mine');
+  const [assigningCourse, setAssigningCourse] = useState(null);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -62,6 +71,7 @@ const ManageCoursesPage = () => {
           keyword,
           limit: 100, // Lấy toàn bộ để quản trị
           includeUnpublished: true,
+          ...(!isAdmin && scope === 'mine' ? { mine: true } : {}),
         });
         if (isMounted) {
           setCourses(res.data || []);
@@ -84,7 +94,9 @@ const ManageCoursesPage = () => {
     return () => {
       isMounted = false;
     };
-  }, [keyword, refreshTrigger]);
+  }, [keyword, refreshTrigger, isAdmin, scope]);
+
+  const manageableCourses = courses.filter((c) => c.can_manage !== false);
 
   const handleOpenCreateModal = () => {
     setEditingCourse(null);
@@ -180,7 +192,7 @@ const ManageCoursesPage = () => {
 
   const handleSelectAll = (e) => {
     if (e.target.checked) {
-      setSelectedIds(courses.map((c) => c.id));
+      setSelectedIds(manageableCourses.map((c) => c.id));
     } else {
       setSelectedIds([]);
     }
@@ -229,7 +241,9 @@ const ManageCoursesPage = () => {
               Quản Trị Khóa Học
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Quản lý danh sách khóa học, chỉnh sửa nội dung và tải lên ảnh bìa
+              {isAdmin
+                ? 'Quản lý khóa học và phân công giáo viên phụ trách'
+                : 'Bạn chỉ sửa được khóa học mình tạo hoặc được Admin phân công'}
             </p>
           </div>
 
@@ -255,7 +269,7 @@ const ManageCoursesPage = () => {
         </div>
 
         {/* Filter Bar */}
-        <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex items-center justify-between gap-4">
+        <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-4">
           <div className="relative flex-1 max-w-md">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
               <Search className="w-4 h-4" />
@@ -269,8 +283,31 @@ const ManageCoursesPage = () => {
             />
           </div>
 
-          <div className="text-xs font-semibold text-slate-500">
-            Tổng cộng: <span className="text-blue-600 font-bold">{courses.length}</span> khóa học
+          <div className="flex items-center gap-3 flex-wrap justify-end">
+            {!isAdmin && (
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
+                {[
+                  ['mine', 'Khóa của tôi'],
+                  ['all', 'Tất cả'],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    onClick={() => {
+                      setLoading(true);
+                      setScope(value);
+                    }}
+                    className={`px-3 py-1.5 rounded-md cursor-pointer ${
+                      scope === value ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-500 hover:text-slate-700'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="text-xs font-semibold text-slate-500 whitespace-nowrap">
+              Tổng cộng: <span className="text-blue-600 font-bold">{courses.length}</span> khóa học
+            </div>
           </div>
         </div>
 
@@ -284,7 +321,11 @@ const ManageCoursesPage = () => {
           ) : courses.length === 0 ? (
             <div className="py-16 text-center space-y-3">
               <BookOpen className="w-10 h-10 text-slate-300 mx-auto" />
-              <p className="text-slate-500 text-sm">Chưa có khóa học nào được tạo.</p>
+              <p className="text-slate-500 text-sm">
+                {!isAdmin && scope === 'mine'
+                  ? 'Bạn chưa phụ trách khóa học nào. Hãy tạo khóa mới hoặc nhờ Admin phân công.'
+                  : 'Chưa có khóa học nào được tạo.'}
+              </p>
               <button
                 onClick={handleOpenCreateModal}
                 className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
@@ -300,13 +341,15 @@ const ManageCoursesPage = () => {
                     <th scope="col" className="p-4 w-10 text-center">
                       <input
                         type="checkbox"
-                        checked={selectedIds.length === courses.length && courses.length > 0}
+                        checked={selectedIds.length === manageableCourses.length && manageableCourses.length > 0}
+                        disabled={manageableCourses.length === 0}
                         onChange={handleSelectAll}
                         className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                       />
                     </th>
                     <th scope="col" className="px-4 py-3">Khóa học</th>
                     <th scope="col" className="px-4 py-3">Trình độ</th>
+                    <th scope="col" className="px-4 py-3">Phụ trách</th>
                     <th scope="col" className="px-4 py-3">Bài học</th>
                     <th scope="col" className="px-4 py-3">Trạng thái</th>
                     <th scope="col" className="px-4 py-3 text-right">Thao tác</th>
@@ -315,6 +358,8 @@ const ManageCoursesPage = () => {
                 <tbody className="divide-y divide-slate-100">
                   {courses.map((course) => {
                     const isSelected = selectedIds.includes(course.id);
+                    const canManage = course.can_manage !== false;
+                    const teachers = course.teachers || [];
                     const thumb = getThumbnailSrc(course.thumbnail_url);
 
                     return (
@@ -328,6 +373,8 @@ const ManageCoursesPage = () => {
                           <input
                             type="checkbox"
                             checked={isSelected}
+                            disabled={!canManage}
+                            title={canManage ? undefined : 'Bạn không phụ trách khóa học này'}
                             onChange={() => handleToggleSelect(course.id)}
                             className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                           />
@@ -354,7 +401,28 @@ const ManageCoursesPage = () => {
                             {course.level}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-medium">
+                        <td className="px-4 py-3">
+                          {teachers.length === 0 ? (
+                            <span className="text-xs font-semibold text-amber-700">Chưa phân công</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1 max-w-[14rem]">
+                              {teachers.map((t) => (
+                                <span
+                                  key={t.id}
+                                  title={`${t.email} · ${t.assignment === 'owner' ? 'Người tạo khóa' : 'Được phân công'}`}
+                                  className={`text-xs px-2 py-0.5 rounded-md border truncate max-w-[10rem] ${
+                                    t.id === user?.id
+                                      ? 'bg-blue-50 border-blue-200 text-blue-700 font-semibold'
+                                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                                  }`}
+                                >
+                                  {t.id === user?.id ? 'Bạn' : teacherName(t)}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-medium whitespace-nowrap">
                           {course.total_lessons || 0} bài
                         </td>
                         <td className="px-4 py-3">
@@ -370,28 +438,48 @@ const ManageCoursesPage = () => {
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right space-x-2">
+                        <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                           <button
                             onClick={() => navigate(`/admin/courses/${course.id}/lessons`)}
-                            title="Quản lý bài giảng khóa học"
+                            title={canManage ? 'Quản lý bài giảng khóa học' : 'Xem bài giảng (chỉ xem)'}
                             className="p-1.5 text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
                           >
                             <Video className="w-4 h-4" />
                           </button>
-                          <button
-                            onClick={() => handleOpenEditModal(course)}
-                            title="Chỉnh sửa khóa học"
-                            className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteSingle(course.id, course.title)}
-                            title="Xóa khóa học"
-                            className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {isAdmin && (
+                            <button
+                              onClick={() => setAssigningCourse(course)}
+                              title="Phân công giáo viên phụ trách"
+                              className="p-1.5 text-slate-600 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition cursor-pointer"
+                            >
+                              <UserPlus className="w-4 h-4" />
+                            </button>
+                          )}
+                          {canManage ? (
+                            <>
+                              <button
+                                onClick={() => handleOpenEditModal(course)}
+                                title="Chỉnh sửa khóa học"
+                                className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteSingle(course.id, course.title)}
+                                title="Xóa khóa học"
+                                className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          ) : (
+                            <span
+                              title="Bạn không phụ trách khóa học này nên chỉ xem được"
+                              className="inline-flex p-1.5 text-slate-300 align-middle"
+                            >
+                              <Lock className="w-4 h-4" />
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -402,6 +490,16 @@ const ManageCoursesPage = () => {
           )}
         </div>
       </main>
+
+      {assigningCourse && (
+        <AssignTeachersModal
+          course={assigningCourse}
+          onClose={() => setAssigningCourse(null)}
+          onChanged={(teachers) =>
+            setCourses((prev) => prev.map((c) => (c.id === assigningCourse.id ? { ...c, teachers } : c)))
+          }
+        />
+      )}
 
       {/* Modal Thêm / Sửa Khóa học */}
       {isModalOpen && (

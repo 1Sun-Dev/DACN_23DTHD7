@@ -28,7 +28,9 @@
     "test:admin-users": "node tests/adminUsers.test.js",
     "db:migrate": "node src/utils/migrateCloudDb.js",
     "ai:install-model": "node src/scripts/installTrainedModel.js",
-    "exam:sync": "node src/scripts/syncExams.js"
+    "exam:sync": "node src/scripts/syncExams.js",
+    "db:migrate-course-teachers": "node src/scripts/migrateCourseTeachers.js",
+    "test:course-access": "node tests/courseAccess.test.js"
   },
   "keywords": [],
   "type": "commonjs",

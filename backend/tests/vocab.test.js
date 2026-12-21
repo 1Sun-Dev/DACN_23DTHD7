@@ -70,7 +70,18 @@ const createMultipartPayload = (fields = {}, files = {}) => {
   };
 };
 
+// Mỗi lần chạy dùng từ riêng (hậu tố RUN): không đụng từ thật đã có, không bị chặn trùng
+const RUN = Date.now().toString(36);
+const W = {
+  perseverance: `perseverance_t${RUN}`,
+  resilience: `resilience_t${RUN}`,
+  eloquent: `eloquent_t${RUN}`,
+  bulk1: `bulk_word_1_t${RUN}`,
+  bulk2: `bulk_word_2_t${RUN}`
+};
+
 const runTests = async () => {
+
   console.log('🧪 [Test Suite] Bắt đầu kiểm thử Phân hệ 5.0 (Quản lý từ vựng Flashcard - WBS 5.2 -> 5.10)...');
 
   const testPort = 5005;
@@ -179,7 +190,7 @@ const runTests = async () => {
         Authorization: `Bearer ${teacherToken}`
       }
     }, {
-      word: 'perseverance',
+      word: W.perseverance,
       partOfSpeech: 'noun',
       ipa: '/ˌpɜː.sɪˈvɪə.rəns/',
       meaningVi: 'sự kiên trì, bền chí',
@@ -188,7 +199,7 @@ const runTests = async () => {
     });
     assert.strictEqual(createRes.status, 201, 'Tạo từ vựng thành công');
     assert.strictEqual(createRes.body.success, true);
-    assert.strictEqual(createRes.body.data.word, 'perseverance');
+    assert.strictEqual(createRes.body.data.word, W.perseverance);
     testVocabId = createRes.body.data.id;
     console.log(`✅ PASS: Tạo từ vựng thành công (ID: ${testVocabId}) trả về 201 Created`);
 
@@ -200,7 +211,7 @@ const runTests = async () => {
       method: 'GET'
     });
     assert.strictEqual(detailRes.status, 200);
-    assert.strictEqual(detailRes.body.data.word, 'perseverance');
+    assert.strictEqual(detailRes.body.data.word, W.perseverance);
     console.log('✅ PASS: Lấy chi tiết từ vựng theo ID thành công (200 OK)');
 
     // Tìm kiếm theo keyword
@@ -306,7 +317,7 @@ const runTests = async () => {
     const wb = XLSX.utils.book_new();
     const wsData = [
       {
-        word: 'resilience',
+        word: W.resilience,
         part_of_speech: 'noun',
         ipa: '/rɪˈzɪl.jəns/',
         meaning_vi: 'sự kiên cường, khả năng phục hồi',
@@ -314,7 +325,7 @@ const runTests = async () => {
         example_vi: 'Lòng can đảm và sự kiên cường là rất cần thiết.'
       },
       {
-        word: 'eloquent',
+        word: W.eloquent,
         part_of_speech: 'adjective',
         ipa: '/ˈel.ə.kwənt/',
         meaning_vi: 'hùng biện, có tài ăn nói',
@@ -398,12 +409,14 @@ const runTests = async () => {
     console.log('✅ PASS: Trả về 404 Not Found khi từ vựng đã bị xóa');
 
     // Xóa nhiều từ vựng (Bulk Delete)
-    // Tạo 2 từ để test bulk delete
+    // Tạo 2 từ (do chính giáo viên này thêm vào kho chung) để test bulk delete
     const [ins1] = await pool.query(
-      "INSERT INTO vocabularies (word, meaning_vi) VALUES ('bulk_word_1', 'nghĩa 1')"
+      "INSERT INTO vocabularies (word, meaning_vi, created_by) VALUES (?, 'nghĩa 1', ?)",
+      [W.bulk1, teacherId]
     );
     const [ins2] = await pool.query(
-      "INSERT INTO vocabularies (word, meaning_vi) VALUES ('bulk_word_2', 'nghĩa 2')"
+      "INSERT INTO vocabularies (word, meaning_vi, created_by) VALUES (?, 'nghĩa 2', ?)",
+      [W.bulk2, teacherId]
     );
 
     const bulkDeleteRes = await request(server, {
@@ -440,6 +453,10 @@ const runTests = async () => {
     console.error('\n❌ TEST FAILED:', err);
     process.exit(1);
   } finally {
+    // Dọn từ do test tạo trong kho chung, lần chạy sau không bị báo trùng
+    await pool
+      .query('DELETE FROM vocabularies WHERE course_id IS NULL AND word IN (?)', [Object.values(W)])
+      .catch(() => {});
     server.close();
     process.exit(0);
   }

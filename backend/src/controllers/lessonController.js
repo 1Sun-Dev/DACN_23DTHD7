@@ -1,4 +1,13 @@
+const fs = require('fs');
 const lessonService = require('../services/lessonService');
+const { actorOf } = require('../services/courseAccessService');
+
+/** Bị từ chối / lỗi thì xóa các file multer vừa lưu */
+const discardUploads = (req) => {
+  Object.values(req.files || {})
+    .flat()
+    .forEach((f) => f?.path && fs.promises.unlink(f.path).catch(() => {}));
+};
 
 /**
  * Lấy danh sách bài giảng của khóa học (WBS 4.2)
@@ -47,7 +56,7 @@ const createLesson = async (req, res, next) => {
     const lessonData = req.body;
     const files = req.files;
 
-    const newLesson = await lessonService.createLesson(lessonData, files);
+    const newLesson = await lessonService.createLesson(lessonData, files, actorOf(req.user));
 
     return res.status(201).json({
       success: true,
@@ -55,6 +64,7 @@ const createLesson = async (req, res, next) => {
       data: newLesson
     });
   } catch (error) {
+    discardUploads(req);
     next(error);
   }
 };
@@ -69,7 +79,7 @@ const updateLesson = async (req, res, next) => {
     const updateData = req.body;
     const files = req.files;
 
-    const updated = await lessonService.updateLesson(id, updateData, files);
+    const updated = await lessonService.updateLesson(id, updateData, files, actorOf(req.user));
 
     return res.status(200).json({
       success: true,
@@ -77,6 +87,7 @@ const updateLesson = async (req, res, next) => {
       data: updated
     });
   } catch (error) {
+    discardUploads(req);
     next(error);
   }
 };
@@ -88,7 +99,7 @@ const updateLesson = async (req, res, next) => {
 const deleteLesson = async (req, res, next) => {
   try {
     const { id } = req.params;
-    await lessonService.deleteLesson(id);
+    await lessonService.deleteLesson(id, actorOf(req.user));
 
     return res.status(200).json({
       success: true,
@@ -106,7 +117,7 @@ const deleteLesson = async (req, res, next) => {
 const bulkDeleteLessons = async (req, res, next) => {
   try {
     const { ids } = req.body;
-    const result = await lessonService.bulkDeleteLessons(ids);
+    const result = await lessonService.bulkDeleteLessons(ids, actorOf(req.user));
 
     return res.status(200).json({
       success: true,

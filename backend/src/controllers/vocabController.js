@@ -1,4 +1,12 @@
+const fs = require('fs');
 const vocabService = require('../services/vocabService');
+const { actorOf } = require('../services/courseAccessService');
+
+const discardUploads = (req) => {
+  Object.values(req.files || {})
+    .flat()
+    .forEach((f) => f?.path && fs.promises.unlink(f.path).catch(() => {}));
+};
 
 const vocabController = {
   /**
@@ -7,7 +15,7 @@ const vocabController = {
   async getVocabularies(req, res, next) {
     try {
       const userId = req.user ? req.user.userId : null;
-      const result = await vocabService.getVocabularies(req.query, userId);
+      const result = await vocabService.getVocabularies(req.query, userId, actorOf(req.user));
 
       res.status(200).json({
         success: true,
@@ -43,7 +51,7 @@ const vocabController = {
    */
   async createVocab(req, res, next) {
     try {
-      const vocab = await vocabService.createVocab(req.body, req.files || {});
+      const vocab = await vocabService.createVocab(req.body, req.files || {}, actorOf(req.user));
 
       res.status(201).json({
         success: true,
@@ -51,6 +59,7 @@ const vocabController = {
         data: vocab
       });
     } catch (err) {
+      discardUploads(req);
       next(err);
     }
   },
@@ -66,14 +75,19 @@ const vocabController = {
         return next(err);
       }
 
-      const result = await vocabService.importExcel(req.file.path, {
-        courseId: req.body.courseId,
-        topicId: req.body.topicId
-      });
+      const result = await vocabService.importExcel(
+        req.file.path,
+        { courseId: req.body.courseId, topicId: req.body.topicId },
+        actorOf(req.user)
+      );
 
+      const skipped = result.skippedExistingCount + result.duplicatesInFileCount;
       res.status(200).json({
         success: true,
-        message: `Import thành công ${result.importedCount} từ vựng vào hệ thống`,
+        message:
+          result.importedCount === 0
+            ? `Không có từ mới: cả ${skipped} từ đã có trong ${result.scope} hoặc lặp lại trong file`
+            : `Đã thêm ${result.importedCount} từ mới` + (skipped > 0 ? `, bỏ qua ${skipped} từ trùng` : ''),
         data: result
       });
     } catch (err) {
@@ -87,7 +101,7 @@ const vocabController = {
   async updateVocab(req, res, next) {
     try {
       const { id } = req.params;
-      const vocab = await vocabService.updateVocab(id, req.body, req.files || {});
+      const vocab = await vocabService.updateVocab(id, req.body, req.files || {}, actorOf(req.user));
 
       res.status(200).json({
         success: true,
@@ -95,6 +109,7 @@ const vocabController = {
         data: vocab
       });
     } catch (err) {
+      discardUploads(req);
       next(err);
     }
   },
@@ -105,7 +120,7 @@ const vocabController = {
   async deleteVocab(req, res, next) {
     try {
       const { id } = req.params;
-      await vocabService.deleteVocab(id);
+      await vocabService.deleteVocab(id, actorOf(req.user));
 
       res.status(200).json({
         success: true,
@@ -122,7 +137,7 @@ const vocabController = {
   async bulkDeleteVocab(req, res, next) {
     try {
       const { ids } = req.body;
-      const deletedCount = await vocabService.bulkDeleteVocab(ids);
+      const deletedCount = await vocabService.bulkDeleteVocab(ids, actorOf(req.user));
 
       res.status(200).json({
         success: true,

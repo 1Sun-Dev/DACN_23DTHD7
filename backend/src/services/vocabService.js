@@ -2,6 +2,41 @@ const fs = require('fs');
 const path = require('path');
 const XLSX = require('xlsx');
 const vocabModel = require('../models/vocabModel');
+const lessonModel = require('../models/lessonModel');
+const access = require('./courseAccessService');
+
+const httpError = (message, statusCode) => {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+};
+
+/** "  Make   Up " -> "Make Up": bỏ khoảng trắng thừa để so trùng chính xác */
+const normalizeWord = (word) => String(word || '').trim().replace(/\s+/g, ' ');
+
+const parseOptionalId = (raw) => {
+  if (raw === undefined || raw === null || raw === '' || raw === 'null') return null;
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id <= 0) throw httpError('ID khóa học / chủ đề không hợp lệ', 400);
+  return id;
+};
+
+/**
+ * Kiểm tra người dùng được thêm từ vào phạm vi này:
+ *  - có khóa học: phải phụ trách khóa đó (Admin luôn được)
+ *  - chủ đề (nếu có) phải thuộc đúng khóa học
+ */
+const assertCanWriteScope = async (actor, courseId, topicId) => {
+  if (courseId) await access.assertCanManageCourse(actor, courseId);
+  if (topicId) {
+    const topicCourseId = await lessonModel.findTopicCourseId(topicId);
+    if (!courseId || topicCourseId !== courseId) {
+      throw httpError('Chủ đề đã chọn không thuộc khóa học của từ vựng', 400);
+    }
+  }
+};
+
+const scopeLabel = (courseId) => (courseId ? 'khóa học này' : 'kho từ vựng chung');
 
 /**
  * Xóa file vật lý lưu trữ nếu tồn tại
@@ -22,7 +57,7 @@ const vocabService = {
   /**
    * Lấy danh sách từ vựng kèm lọc & phân trang (WBS 5.2, 5.10)
    */
-  async getVocabularies(query, userId = null) {
+  async getVocabularies(query, userId = null, actor = null) {
     const page = Math.max(1, parseInt(query.page, 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 20));
     const courseId = query.courseId ? Number(query.courseId) : undefined;
@@ -30,15 +65,26 @@ const vocabService = {
     const keyword = query.keyword ? String(query.keyword).trim() : undefined;
     const status = query.status ? String(query.status).trim() : undefined;
 
-    return await vocabModel.findVocabularies({
+    const isStaff = actor && ['Admin', 'Teacher'].includes(actor.role);
+    const result = await vocabModel.findVocabularies({
       courseId,
       topicId,
       keyword,
       status,
       userId,
+      manageableBy: isStaff && actor.role === 'Teacher' && query.mine === 'true' ? actor.id : null,
       page,
       limit
     });
+
+    if (isStaff) {
+      const manageable = await access.manageableCourseIds(actor);
+      result.items = result.items.map((v) => ({
+        ...v,
+        can_manage: access.canManageVocabRow(actor, v, manageable)
+      }));
+    }
+    return result;
   },
 
   /**
@@ -57,20 +103,16 @@ const vocabService = {
   /**
    * Thêm mới 1 từ vựng (WBS 5.3)
    */
-  async createVocab(vocabData, files = {}) {
-    const { word, meaningVi } = vocabData;
+  async createVocab(vocabData, files = {}, actor = null) {
+    const word = normalizeWord(vocabData.word);
+    const meaningVi = vocabData.meaningVi;
 
-    if (!word || !word.trim()) {
-      const err = new Error('Từ tiếng Anh không được để trống');
-      err.statusCode = 400;
-      throw err;
-    }
+    if (!word) throw httpError('Từ tiếng Anh không được để trống', 400);
+    if (!meaningVi || !meaningVi.trim()) throw httpError('Nghĩa tiếng Việt không được để trống', 400);
 
-    if (!meaningVi || !meaningVi.trim()) {
-      const err = new Error('Nghĩa tiếng Việt không được để trống');
-      err.statusCode = 400;
-      throw err;
-    }
+    const courseId = parseOptionalId(vocabData.courseId);
+    const topicId = parseOptionalId(vocabData.topicId);
+    await assertCanWriteScope(actor, courseId, topicId);
 
     let imageUrl = vocabData.imageUrl || null;
     let audioUrl = vocabData.audioUrl || null;
@@ -83,27 +125,45 @@ const vocabService = {
       audioUrl = `/uploads/vocab-audio/${files.audio[0].filename}`;
     }
 
-    const newVocabId = await vocabModel.createVocab({
-      courseId: vocabData.courseId ? Number(vocabData.courseId) : null,
-      topicId: vocabData.topicId ? Number(vocabData.topicId) : null,
-      word: word.trim(),
-      partOfSpeech: vocabData.partOfSpeech ? vocabData.partOfSpeech.trim() : null,
-      ipa: vocabData.ipa ? vocabData.ipa.trim() : null,
-      meaningVi: meaningVi.trim(),
-      exampleEn: vocabData.exampleEn ? vocabData.exampleEn.trim() : null,
-      exampleVi: vocabData.exampleVi ? vocabData.exampleVi.trim() : null,
-      audioUrl,
-      imageUrl
-    });
+    const { firstInsertId, skipped } = await vocabModel.insertUniqueInScope(courseId, [
+      {
+        courseId,
+        topicId,
+        word,
+        partOfSpeech: vocabData.partOfSpeech ? vocabData.partOfSpeech.trim() : null,
+        ipa: vocabData.ipa ? vocabData.ipa.trim() : null,
+        meaningVi: meaningVi.trim(),
+        exampleEn: vocabData.exampleEn ? vocabData.exampleEn.trim() : null,
+        exampleVi: vocabData.exampleVi ? vocabData.exampleVi.trim() : null,
+        audioUrl,
+        imageUrl,
+        createdBy: actor?.id || null
+      }
+    ]);
 
-    return await vocabModel.findVocabById(newVocabId);
+    if (skipped.length > 0) {
+      const err = httpError(`Từ "${word}" đã có trong ${scopeLabel(courseId)} (ID #${skipped[0].existingId})`, 409);
+      err.existingId = skipped[0].existingId;
+      throw err;
+    }
+
+    return await vocabModel.findVocabById(firstInsertId);
   },
 
   /**
    * Import từ vựng hàng loạt từ file Excel/CSV trong Transaction (WBS 5.4)
    */
-  async importExcel(filePath, options = {}) {
-    const { courseId, topicId } = options;
+  async importExcel(filePath, options = {}, actor = null) {
+    let courseId;
+    let topicId;
+    try {
+      courseId = parseOptionalId(options.courseId);
+      topicId = parseOptionalId(options.topicId);
+      await assertCanWriteScope(actor, courseId, topicId);
+    } catch (err) {
+      if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      throw err;
+    }
 
     if (!filePath || !fs.existsSync(filePath)) {
       const err = new Error('Không tìm thấy file Excel tải lên');
@@ -145,8 +205,10 @@ const vocabService = {
       throw err;
     }
 
-    // Chuẩn hóa và ánh xạ các cột từ vựng
+    // Chuẩn hóa và ánh xạ các cột từ vựng, bỏ dòng trùng ngay trong file
     const vocabList = [];
+    const seenInFile = new Set();
+    const duplicatesInFile = [];
     for (const row of rawRows) {
       // Tìm các trường dựa trên nhiều biến thể tên cột (Tiếng Anh / Tiếng Việt)
       const word =
@@ -199,11 +261,19 @@ const vocabService = {
       const audioUrl = row.audio_url || row.audioUrl || row['Audio'] || null;
       const imageUrl = row.image_url || row.imageUrl || row['Image'] || null;
 
-      if (word.toString().trim() && meaningVi.toString().trim()) {
+      const normalizedWord = normalizeWord(word);
+      if (normalizedWord && meaningVi.toString().trim()) {
+        const key = normalizedWord.toLowerCase();
+        if (seenInFile.has(key)) {
+          duplicatesInFile.push(normalizedWord);
+          continue;
+        }
+        seenInFile.add(key);
         vocabList.push({
-          courseId: courseId ? Number(courseId) : null,
-          topicId: topicId ? Number(topicId) : null,
-          word: word.toString().trim(),
+          courseId,
+          topicId,
+          createdBy: actor?.id || null,
+          word: normalizedWord,
           partOfSpeech: partOfSpeech ? partOfSpeech.toString().trim() : null,
           ipa: ipa ? ipa.toString().trim() : null,
           meaningVi: meaningVi.toString().trim(),
@@ -223,24 +293,48 @@ const vocabService = {
       throw err;
     }
 
-    const importedCount = await vocabModel.bulkInsertVocab(vocabList);
+    const { insertedCount, skipped } = await vocabModel.insertUniqueInScope(courseId, vocabList);
+    const skippedWords = new Set(skipped.map((x) => x.word.toLowerCase()));
 
     return {
-      importedCount,
+      importedCount: insertedCount,
+      skippedExistingCount: skipped.length,
+      skippedExisting: skipped.slice(0, 50).map((x) => x.word),
+      duplicatesInFileCount: duplicatesInFile.length,
+      duplicatesInFile: duplicatesInFile.slice(0, 50),
+      scope: scopeLabel(courseId),
       totalRowsProcessed: rawRows.length,
-      sample: vocabList.slice(0, 5)
+      sample: vocabList.filter((v) => !skippedWords.has(v.word.toLowerCase())).slice(0, 5)
     };
   },
 
   /**
    * Cập nhật 1 từ vựng (WBS 5.5)
    */
-  async updateVocab(id, vocabData, files = {}) {
+  async updateVocab(id, vocabData, files = {}, actor = null) {
     const existing = await vocabModel.findVocabById(id);
     if (!existing) {
       const err = new Error('Không tìm thấy từ vựng để cập nhật');
       err.statusCode = 404;
       throw err;
+    }
+    await access.assertCanManageVocab(actor, existing);
+
+    // Chuyển sang khóa/chủ đề khác: phải có quyền ở nơi mới
+    const nextCourseId =
+      vocabData.courseId !== undefined && vocabData.courseId !== '' ? parseOptionalId(vocabData.courseId) : existing.course_id;
+    const nextTopicId =
+      vocabData.topicId !== undefined && vocabData.topicId !== '' ? parseOptionalId(vocabData.topicId) : existing.topic_id;
+    if (nextCourseId !== existing.course_id || nextTopicId !== existing.topic_id) {
+      await assertCanWriteScope(actor, nextCourseId, nextTopicId);
+    }
+
+    // Đổi chữ hoặc đổi khóa: không được trùng với từ khác cùng phạm vi
+    const nextWord = vocabData.word !== undefined ? normalizeWord(vocabData.word) : existing.word;
+    if (!nextWord) throw httpError('Từ tiếng Anh không được để trống', 400);
+    const duplicate = await vocabModel.findDuplicateInScope(nextCourseId, nextWord, existing.id);
+    if (duplicate) {
+      throw httpError(`Từ "${nextWord}" đã có trong ${scopeLabel(nextCourseId)} (ID #${duplicate.id})`, 409);
     }
 
     let imageUrl = vocabData.imageUrl;
@@ -259,9 +353,9 @@ const vocabService = {
     }
 
     await vocabModel.updateVocab(id, {
-      courseId: vocabData.courseId !== undefined ? (vocabData.courseId ? Number(vocabData.courseId) : null) : undefined,
-      topicId: vocabData.topicId !== undefined ? (vocabData.topicId ? Number(vocabData.topicId) : null) : undefined,
-      word: vocabData.word !== undefined ? vocabData.word.trim() : undefined,
+      courseId: vocabData.courseId !== undefined ? nextCourseId : undefined,
+      topicId: vocabData.topicId !== undefined ? nextTopicId : undefined,
+      word: vocabData.word !== undefined ? nextWord : undefined,
       partOfSpeech: vocabData.partOfSpeech !== undefined ? vocabData.partOfSpeech.trim() : undefined,
       ipa: vocabData.ipa !== undefined ? vocabData.ipa.trim() : undefined,
       meaningVi: vocabData.meaningVi !== undefined ? vocabData.meaningVi.trim() : undefined,
@@ -277,13 +371,14 @@ const vocabService = {
   /**
    * Xóa 1 từ vựng (WBS 5.6)
    */
-  async deleteVocab(id) {
+  async deleteVocab(id, actor = null) {
     const existing = await vocabModel.findVocabById(id);
     if (!existing) {
       const err = new Error('Không tìm thấy từ vựng để xóa');
       err.statusCode = 404;
       throw err;
     }
+    await access.assertCanManageVocab(actor, existing);
 
     removeFileIfExists(existing.image_url);
     removeFileIfExists(existing.audio_url);
@@ -295,7 +390,7 @@ const vocabService = {
   /**
    * Xóa nhiều từ vựng (WBS 5.7)
    */
-  async bulkDeleteVocab(ids) {
+  async bulkDeleteVocab(ids, actor = null) {
     if (!Array.isArray(ids) || ids.length === 0) {
       const err = new Error('Danh sách ID từ vựng cần xóa không hợp lệ hoặc đang rỗng');
       err.statusCode = 400;
@@ -307,6 +402,19 @@ const vocabService = {
       const err = new Error('Danh sách ID từ vựng không hợp lệ');
       err.statusCode = 400;
       throw err;
+    }
+
+    if (!access.isAdmin(actor)) {
+      const rows = await vocabModel.findOwnershipByIds(numericIds);
+      const manageable = await access.manageableCourseIds(actor);
+      const denied = rows.filter((v) => !access.canManageVocabRow(actor, v, manageable));
+      if (denied.length > 0) {
+        const sample = denied.slice(0, 5).map((v) => `"${v.word}"`).join(', ');
+        throw httpError(
+          `Không thể xóa ${denied.length} từ không thuộc quyền của bạn: ${sample}${denied.length > 5 ? '…' : ''}`,
+          403
+        );
+      }
     }
 
     const deletedCount = await vocabModel.bulkDeleteVocab(numericIds);

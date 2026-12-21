@@ -1,4 +1,11 @@
+const fs = require('fs');
 const courseService = require('../services/courseService');
+const { actorOf } = require('../services/courseAccessService');
+
+/** Bị từ chối thì xóa ảnh vừa được multer lưu, tránh rác trong uploads/ */
+const discardUpload = (req) => {
+  if (req.file?.path) fs.promises.unlink(req.file.path).catch(() => {});
+};
 
 /**
  * Lấy danh sách khóa học (WBS 3.2, 3.8, 3.9, 3.10)
@@ -6,7 +13,7 @@ const courseService = require('../services/courseService');
  */
 const getAllCourses = async (req, res, next) => {
   try {
-    const { keyword, level, page, limit, includeUnpublished } = req.query;
+    const { keyword, level, page, limit, includeUnpublished, mine } = req.query;
 
     // Chỉ Admin và Teacher mới được xem khóa học chưa xuất bản (nếu yêu cầu)
     const isAdminOrTeacher = req.user && ['Admin', 'Teacher'].includes(req.user.role);
@@ -17,8 +24,9 @@ const getAllCourses = async (req, res, next) => {
       level,
       page,
       limit,
-      includeUnpublished: shouldIncludeUnpublished
-    });
+      includeUnpublished: shouldIncludeUnpublished,
+      mine: mine === 'true'
+    }, actorOf(req.user));
 
     return res.status(200).json({
       success: true,
@@ -40,7 +48,7 @@ const getCourseDetails = async (req, res, next) => {
     const { id } = req.params;
     const userId = req.user ? (req.user.userId || req.user.id) : null;
 
-    const course = await courseService.getCourseById(id, userId);
+    const course = await courseService.getCourseById(id, userId, actorOf(req.user));
 
     return res.status(200).json({
       success: true,
@@ -63,7 +71,8 @@ const createCourse = async (req, res, next) => {
 
     const newCourse = await courseService.createCourse(
       { title, description, level, isPublished },
-      file
+      file,
+      actorOf(req.user)
     );
 
     return res.status(201).json({
@@ -86,7 +95,7 @@ const updateCourse = async (req, res, next) => {
     const updateData = req.body;
     const file = req.file;
 
-    const updatedCourse = await courseService.updateCourse(id, updateData, file);
+    const updatedCourse = await courseService.updateCourse(id, updateData, file, actorOf(req.user));
 
     return res.status(200).json({
       success: true,
@@ -94,6 +103,7 @@ const updateCourse = async (req, res, next) => {
       data: updatedCourse
     });
   } catch (error) {
+    discardUpload(req);
     next(error);
   }
 };
@@ -105,7 +115,7 @@ const updateCourse = async (req, res, next) => {
 const deleteCourse = async (req, res, next) => {
   try {
     const { id } = req.params;
-    await courseService.deleteCourse(id);
+    await courseService.deleteCourse(id, actorOf(req.user));
 
     return res.status(200).json({
       success: true,
@@ -123,7 +133,7 @@ const deleteCourse = async (req, res, next) => {
 const bulkDeleteCourses = async (req, res, next) => {
   try {
     const { ids } = req.body;
-    const result = await courseService.bulkDeleteCourses(ids);
+    const result = await courseService.bulkDeleteCourses(ids, actorOf(req.user));
 
     return res.status(200).json({
       success: true,
@@ -175,7 +185,35 @@ const getMyCourses = async (req, res, next) => {
   }
 };
 
+/**
+ * Admin phân công giáo viên phụ trách khóa học
+ * Method: POST /api/courses/:id/teachers  { teacherId }
+ */
+const assignTeacher = async (req, res, next) => {
+  try {
+    const data = await courseService.assignTeacher(req.params.id, req.body?.teacherId, actorOf(req.user));
+    return res.status(201).json({ success: true, message: 'Đã phân công giáo viên phụ trách khóa học', data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Admin bỏ phân công giáo viên
+ * Method: DELETE /api/courses/:id/teachers/:teacherId
+ */
+const unassignTeacher = async (req, res, next) => {
+  try {
+    const data = await courseService.unassignTeacher(req.params.id, req.params.teacherId);
+    return res.status(200).json({ success: true, message: 'Đã bỏ phân công giáo viên', data });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
+  assignTeacher,
+  unassignTeacher,
   getAllCourses,
   getCourseDetails,
   createCourse,

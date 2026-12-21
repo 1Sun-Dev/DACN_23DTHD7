@@ -1,32 +1,51 @@
 const fs = require('fs');
 const path = require('path');
 const courseModel = require('../models/courseModel');
+const courseTeacherModel = require('../models/courseTeacherModel');
+const userModel = require('../models/userModel');
+const access = require('./courseAccessService');
 
 const VALID_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'TOEIC', 'IELTS'];
 
 /**
  * Lấy danh sách khóa học có tìm kiếm, lọc và phân trang (WBS 3.2, 3.8, 3.9, 3.10)
  */
-const getCourses = async ({
-  keyword = '',
-  level = '',
-  page = 1,
-  limit = 10,
-  includeUnpublished = false
-} = {}) => {
-  return await courseModel.findAll({
+const getCourses = async (
+  { keyword = '', level = '', page = 1, limit = 10, includeUnpublished = false, mine = false } = {},
+  actor = null
+) => {
+  const result = await courseModel.findAll({
     keyword,
     level,
     page,
     limit,
-    isPublishedOnly: !includeUnpublished
+    isPublishedOnly: !includeUnpublished,
+    teacherId: mine && actor?.role === 'Teacher' ? actor.id : null
   });
+
+  // Trang quản trị cần biết ai phụ trách và mình có được sửa không
+  if (actor && ['Admin', 'Teacher'].includes(actor.role)) {
+    result.courses = await attachTeachers(result.courses, actor);
+  }
+  return result;
+};
+
+/** Gắn danh sách giáo viên phụ trách + can_manage cho từng khóa học */
+const attachTeachers = async (courses, actor) => {
+  const ids = courses.map((c) => c.id);
+  const teachersMap = await courseTeacherModel.listTeachersByCourseIds(ids);
+  const manageable = await access.manageableCourseIds(actor);
+  return courses.map((c) => ({
+    ...c,
+    teachers: teachersMap[c.id] || [],
+    can_manage: manageable === null || manageable.includes(c.id)
+  }));
 };
 
 /**
  * Lấy chi tiết 1 khóa học kèm danh sách chủ đề & bài giảng (WBS 3.3)
  */
-const getCourseById = async (id, userId = null) => {
+const getCourseById = async (id, userId = null, actor = null) => {
   const courseId = parseInt(id, 10);
   if (isNaN(courseId) || courseId <= 0) {
     const error = new Error('ID khóa học không hợp lệ');
@@ -49,17 +68,18 @@ const getCourseById = async (id, userId = null) => {
     isEnrolled = !!enrollment;
   }
 
-  return {
-    ...course,
-    is_enrolled: isEnrolled,
-    enrollment
-  };
+  const result = { ...course, is_enrolled: isEnrolled, enrollment };
+  if (actor && ['Admin', 'Teacher'].includes(actor.role)) {
+    const [withTeachers] = await attachTeachers([result], actor);
+    return withTeachers;
+  }
+  return result;
 };
 
 /**
  * Thêm một khóa học mới (WBS 3.4)
  */
-const createCourse = async ({ title, description, level, isPublished }, file) => {
+const createCourse = async ({ title, description, level, isPublished }, file, actor = null) => {
   if (!title || typeof title !== 'string' || title.trim().length === 0) {
     const error = new Error('Tiêu đề khóa học không được để trống');
     error.statusCode = 400;
@@ -76,19 +96,25 @@ const createCourse = async ({ title, description, level, isPublished }, file) =>
   const thumbnailUrl = file ? `/uploads/thumbnails/${file.filename}` : null;
   const isPub = isPublished === 'true' || isPublished === true || isPublished === 1;
 
-  return await courseModel.create({
+  const course = await courseModel.create({
     title: title.trim(),
     description: description ? description.trim() : null,
     level: courseLevel,
     thumbnailUrl,
     isPublished: isPub
   });
+
+  // Giáo viên tạo khóa học -> tự động phụ trách khóa đó
+  if (actor?.role === 'Teacher' && course?.id) {
+    await courseTeacherModel.addTeacher(course.id, actor.id, 'owner', actor.id);
+  }
+  return course;
 };
 
 /**
  * Cập nhật thông tin khóa học (WBS 3.5)
  */
-const updateCourse = async (id, updateData, file) => {
+const updateCourse = async (id, updateData, file, actor = null) => {
   const courseId = parseInt(id, 10);
   if (isNaN(courseId) || courseId <= 0) {
     const error = new Error('ID khóa học không hợp lệ');
@@ -102,6 +128,7 @@ const updateCourse = async (id, updateData, file) => {
     error.statusCode = 404;
     throw error;
   }
+  await access.assertCanManageCourse(actor, courseId);
 
   const payload = {};
 
@@ -154,7 +181,7 @@ const updateCourse = async (id, updateData, file) => {
 /**
  * Xóa 1 khóa học (WBS 3.6)
  */
-const deleteCourse = async (id) => {
+const deleteCourse = async (id, actor = null) => {
   const courseId = parseInt(id, 10);
   if (isNaN(courseId) || courseId <= 0) {
     const error = new Error('ID khóa học không hợp lệ');
@@ -168,6 +195,7 @@ const deleteCourse = async (id) => {
     error.statusCode = 404;
     throw error;
   }
+  await access.assertCanManageCourse(actor, courseId);
 
   // Xóa ảnh đại diện vật lý nếu có
   if (existingCourse.thumbnail_url && existingCourse.thumbnail_url.startsWith('/uploads/')) {
@@ -187,7 +215,7 @@ const deleteCourse = async (id) => {
 /**
  * Xóa nhiều khóa học (WBS 3.7)
  */
-const bulkDeleteCourses = async (ids) => {
+const bulkDeleteCourses = async (ids, actor = null) => {
   if (!Array.isArray(ids) || ids.length === 0) {
     const error = new Error('Danh sách ID cần xóa không hợp lệ hoặc đang rỗng');
     error.statusCode = 400;
@@ -201,6 +229,7 @@ const bulkDeleteCourses = async (ids) => {
     throw error;
   }
 
+  await access.assertCanManageCourses(actor, validIds);
   const affectedRows = await courseModel.bulkDelete(validIds);
   return { deletedCount: affectedRows };
 };
@@ -241,7 +270,59 @@ const getMyCourses = async (userId) => {
   return await courseModel.findUserEnrollments(userId);
 };
 
+const badRequest = (message, statusCode = 400) => {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+};
+
+const parseId = (raw, label) => {
+  const id = parseInt(raw, 10);
+  if (isNaN(id) || id <= 0) throw badRequest(`${label} không hợp lệ`);
+  return id;
+};
+
+/**
+ * Admin phân công giáo viên phụ trách khóa học
+ */
+const assignTeacher = async (courseIdRaw, teacherIdRaw, actor) => {
+  const courseId = parseId(courseIdRaw, 'ID khóa học');
+  const teacherId = parseId(teacherIdRaw, 'ID giáo viên');
+
+  const course = await courseModel.findById(courseId);
+  if (!course) throw badRequest('Không tìm thấy khóa học', 404);
+
+  const teacher = await userModel.findById(teacherId);
+  if (!teacher) throw badRequest('Không tìm thấy tài khoản giáo viên', 404);
+  if (teacher.role !== 'Teacher') throw badRequest('Chỉ có thể phân công tài khoản có vai trò Giáo viên');
+  if (teacher.is_active === 0 || teacher.is_active === false) {
+    throw badRequest('Tài khoản giáo viên này đang bị khóa');
+  }
+
+  const added = await courseTeacherModel.addTeacher(courseId, teacherId, 'assigned', actor?.id || null);
+  if (!added) throw badRequest('Giáo viên này đã phụ trách khóa học từ trước', 409);
+
+  const map = await courseTeacherModel.listTeachersByCourseIds([courseId]);
+  return { course: { id: course.id, title: course.title }, teachers: map[courseId] || [] };
+};
+
+/**
+ * Admin bỏ phân công giáo viên khỏi khóa học
+ */
+const unassignTeacher = async (courseIdRaw, teacherIdRaw) => {
+  const courseId = parseId(courseIdRaw, 'ID khóa học');
+  const teacherId = parseId(teacherIdRaw, 'ID giáo viên');
+
+  const removed = await courseTeacherModel.removeTeacher(courseId, teacherId);
+  if (!removed) throw badRequest('Giáo viên này không phụ trách khóa học', 404);
+
+  const map = await courseTeacherModel.listTeachersByCourseIds([courseId]);
+  return { teachers: map[courseId] || [] };
+};
+
 module.exports = {
+  assignTeacher,
+  unassignTeacher,
   getCourses,
   getCourseById,
   createCourse,

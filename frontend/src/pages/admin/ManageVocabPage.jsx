@@ -12,11 +12,14 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
-  Download
+  Download,
+  Lock,
+  CheckCircle2
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import vocabService from '../../services/vocabService';
 import courseService from '../../services/courseService';
+import useAuth from '../../hooks/useAuth';
 import {
   playPronunciation,
   prefetchPronunciation,
@@ -43,6 +46,10 @@ const PART_OF_SPEECH_OPTIONS = [
 
 const ManageVocabPage = () => {
 
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'Admin';
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [importResult, setImportResult] = useState(null);
   const [vocabularies, setVocabularies] = useState([]);
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -86,7 +93,7 @@ const ManageVocabPage = () => {
   useEffect(() => {
     const fetchCourses = async () => {
       try {
-        const res = await courseService.getCourses({ limit: 100 });
+        const res = await courseService.getCourses({ limit: 100, includeUnpublished: true });
         setCourses(res.items || res.data || []);
       } catch (err) {
         console.warn('Lỗi tải khóa học:', err.message);
@@ -106,7 +113,8 @@ const ManageVocabPage = () => {
           page,
           limit: 15,
           keyword: keyword.trim() || undefined,
-          courseId: selectedCourseId || undefined
+          courseId: selectedCourseId || undefined,
+          mine: onlyMine ? 'true' : undefined
         });
         if (isMounted) {
           setVocabularies(res.items || []);
@@ -131,7 +139,11 @@ const ManageVocabPage = () => {
     return () => {
       isMounted = false;
     };
-  }, [page, keyword, selectedCourseId, refreshTrigger]);
+  }, [page, keyword, selectedCourseId, onlyMine, refreshTrigger]);
+
+  // Chỉ gán / import vào khóa mình phụ trách (Admin: mọi khóa)
+  const writableCourses = courses.filter((c) => c.can_manage !== false);
+  const manageableVocabs = vocabularies.filter((v) => v.can_manage !== false);
 
   // Chọn/bỏ chọn checkbox
   const handleToggleSelect = (id) => {
@@ -142,7 +154,7 @@ const ManageVocabPage = () => {
 
   const handleSelectAll = (e) => {
     if (e.target.checked) {
-      setSelectedIds(vocabularies.map((v) => v.id));
+      setSelectedIds(manageableVocabs.map((v) => v.id));
     } else {
       setSelectedIds([]);
     }
@@ -247,6 +259,11 @@ const ManageVocabPage = () => {
     }
   };
 
+  const closeImportModal = () => {
+    setIsImportModalOpen(false);
+    setImportResult(null);
+  };
+
   // Xử lý Import Excel
   const handleImportExcel = async (e) => {
     e.preventDefault();
@@ -262,10 +279,16 @@ const ManageVocabPage = () => {
 
     try {
       const res = await vocabService.importExcel(data);
-      toast.success(`Import thành công ${res.importedCount} từ vựng! 🎉`);
-      setIsImportModalOpen(false);
+      const skipped = (res.skippedExistingCount || 0) + (res.duplicatesInFileCount || 0);
       setExcelFile(null);
       setRefreshTrigger((prev) => prev + 1);
+      if (skipped === 0) {
+        toast.success(`Đã thêm ${res.importedCount} từ mới`);
+        setIsImportModalOpen(false);
+      } else {
+        // Có từ trùng: giữ modal mở để giáo viên xem từ nào bị bỏ qua
+        setImportResult(res);
+      }
     } catch (err) {
       toast.error(err.message || 'Import file thất bại');
     } finally {
@@ -369,6 +392,21 @@ const ManageVocabPage = () => {
               ))}
             </select>
           </div>
+
+          {!isAdmin && (
+            <label className="w-full sm:w-auto inline-flex items-center gap-2 text-xs font-semibold text-slate-600 whitespace-nowrap cursor-pointer">
+              <input
+                type="checkbox"
+                checked={onlyMine}
+                onChange={(e) => {
+                  setOnlyMine(e.target.checked);
+                  setPage(1);
+                }}
+                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              />
+              Chỉ từ tôi được sửa
+            </label>
+          )}
         </div>
 
         {/* Bảng Dữ Liệu Từ Vựng */}
@@ -394,7 +432,8 @@ const ManageVocabPage = () => {
                     <th className="p-3 w-10 text-center">
                       <input
                         type="checkbox"
-                        checked={selectedIds.length === vocabularies.length && vocabularies.length > 0}
+                        checked={selectedIds.length === manageableVocabs.length && manageableVocabs.length > 0}
+                        disabled={manageableVocabs.length === 0}
                         onChange={handleSelectAll}
                         className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                       />
@@ -412,6 +451,7 @@ const ManageVocabPage = () => {
                   {vocabularies.map((v) => {
                     const isSelected = selectedIds.includes(v.id);
                     const thumb = getFullMediaUrl(v.image_url);
+                    const canManage = v.can_manage !== false;
 
                     return (
                       <tr
@@ -422,6 +462,7 @@ const ManageVocabPage = () => {
                           <input
                             type="checkbox"
                             checked={isSelected}
+                            disabled={!canManage}
                             onChange={() => handleToggleSelect(v.id)}
                             className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                           />
@@ -472,24 +513,44 @@ const ManageVocabPage = () => {
                             )}
                           </div>
                         </td>
-                        <td className="p-3 text-slate-500 max-w-[120px] truncate">
-                          {v.course_title || 'Từ vựng chung'}
+                        <td className="p-3 text-slate-500 max-w-[140px]">
+                          <div className="truncate">{v.course_title || 'Từ vựng chung'}</div>
+                          {v.created_by_name && (
+                            <div className="truncate text-[11px] text-slate-400" title={`Thêm bởi ${v.created_by_name}`}>
+                              Thêm bởi {v.created_by === user?.id ? 'bạn' : v.created_by_name}
+                            </div>
+                          )}
                         </td>
-                        <td className="p-3 text-right space-x-1">
-                          <button
-                            onClick={() => handleOpenEditModal(v)}
-                            title="Sửa từ vựng"
-                            className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteSingle(v.id, v.word)}
-                            title="Xóa từ vựng"
-                            className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                        <td className="p-3 text-right space-x-1 whitespace-nowrap">
+                          {canManage ? (
+                            <>
+                              <button
+                                onClick={() => handleOpenEditModal(v)}
+                                title="Sửa từ vựng"
+                                className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteSingle(v.id, v.word)}
+                                title="Xóa từ vựng"
+                                className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          ) : (
+                            <span
+                              title={
+                                v.course_id
+                                  ? 'Từ thuộc khóa học bạn không phụ trách'
+                                  : 'Từ trong kho chung do người khác thêm'
+                              }
+                              className="inline-flex p-1.5 text-slate-300"
+                            >
+                              <Lock className="w-4 h-4" />
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -599,7 +660,7 @@ const ManageVocabPage = () => {
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
                   >
                     <option value="">-- Từ vựng chung --</option>
-                    {courses.map((c) => (
+                    {writableCourses.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.title}
                       </option>
@@ -712,13 +773,16 @@ const ManageVocabPage = () => {
                 <h3 className="text-lg font-bold text-slate-900">Import Từ Vựng Từ File Excel</h3>
               </div>
               <button
-                onClick={() => setIsImportModalOpen(false)}
+                onClick={closeImportModal}
                 className="p-1 text-slate-400 hover:text-slate-600 rounded-lg transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            {importResult ? (
+              <ImportResultPanel result={importResult} onClose={closeImportModal} />
+            ) : (
             <form onSubmit={handleImportExcel} className="space-y-4 text-xs">
               <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2">
                 <div className="flex items-center justify-between">
@@ -742,13 +806,16 @@ const ManageVocabPage = () => {
                 <label className="block font-bold text-slate-700 mb-1">
                   Gán vào khóa học / chủ đề (Tùy chọn)
                 </label>
+                <p className="text-slate-400 mb-1">
+                  Từ đã có trong khóa học (hoặc kho chung) đã chọn sẽ tự bỏ qua, không tạo bản trùng.
+                </p>
                 <select
                   value={importCourseId}
                   onChange={(e) => setImportCourseId(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
                 >
                   <option value="">-- Từ vựng chung --</option>
-                  {courses.map((c) => (
+                  {writableCourses.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.title}
                     </option>
@@ -774,7 +841,7 @@ const ManageVocabPage = () => {
               <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setIsImportModalOpen(false)}
+                  onClick={closeImportModal}
                   className="px-4 py-2 border border-slate-200 rounded-xl text-slate-600 font-semibold hover:bg-slate-50 transition cursor-pointer"
                 >
                   Hủy bỏ
@@ -789,9 +856,55 @@ const ManageVocabPage = () => {
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+/** Kết quả import khi có từ bị bỏ qua vì trùng */
+const ImportResultPanel = ({ result, onClose }) => {
+  const groups = [
+    [`Đã có sẵn trong ${result.scope}`, result.skippedExistingCount, result.skippedExisting],
+    ['Lặp lại trong chính file', result.duplicatesInFileCount, result.duplicatesInFile],
+  ].filter(([, count]) => count > 0);
+
+  return (
+    <div className="space-y-4 text-xs">
+      <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">
+        <CheckCircle2 className="w-5 h-5 shrink-0" />
+        <span className="font-semibold">
+          {result.importedCount > 0 ? `Đã thêm ${result.importedCount} từ mới.` : 'Không có từ mới nào được thêm.'}
+        </span>
+      </div>
+
+      {groups.map(([label, count, words]) => (
+        <div key={label} className="space-y-1.5">
+          <div className="font-bold text-slate-700">
+            {label}: {count} từ (đã bỏ qua)
+          </div>
+          <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto overscroll-contain">
+            {words.map((w) => (
+              <span key={w} className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800">
+                {w}
+              </span>
+            ))}
+            {count > words.length && <span className="text-slate-400">… và {count - words.length} từ khác</span>}
+          </div>
+        </div>
+      ))}
+
+      <div className="flex justify-end pt-3 border-t border-slate-100">
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl cursor-pointer"
+        >
+          Đóng
+        </button>
+      </div>
     </div>
   );
 };

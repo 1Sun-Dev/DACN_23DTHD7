@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const lessonModel = require('../models/lessonModel');
 const courseModel = require('../models/courseModel');
+const access = require('./courseAccessService');
 
 /**
  * Lấy danh sách bài giảng của khóa học (WBS 4.2)
@@ -45,10 +46,21 @@ const getLessonById = async (idRaw) => {
   return lesson;
 };
 
+/** Chủ đề (topic) của bài giảng phải nằm trong cùng khóa học */
+const assertTopicInCourse = async (topicId, courseId) => {
+  if (!topicId) return;
+  const topicCourseId = await lessonModel.findTopicCourseId(topicId);
+  if (topicCourseId !== Number(courseId)) {
+    const error = new Error('Chủ đề đã chọn không thuộc khóa học của bài giảng');
+    error.statusCode = 400;
+    throw error;
+  }
+};
+
 /**
  * Thêm 1 bài giảng mới kèm upload video/audio/tài liệu (WBS 4.4)
  */
-const createLesson = async (data, files) => {
+const createLesson = async (data, files, actor = null) => {
   const courseId = parseInt(data.courseId, 10);
   if (isNaN(courseId) || courseId <= 0) {
     const error = new Error('Vui lòng cung cấp courseId hợp lệ cho bài giảng');
@@ -62,6 +74,7 @@ const createLesson = async (data, files) => {
     error.statusCode = 404;
     throw error;
   }
+  await access.assertCanManageCourse(actor, courseId);
 
   if (!data.title || typeof data.title !== 'string' || data.title.trim().length === 0) {
     const error = new Error('Tiêu đề bài giảng không được để trống');
@@ -86,6 +99,7 @@ const createLesson = async (data, files) => {
   }
 
   const topicId = data.topicId ? parseInt(data.topicId, 10) : null;
+  await assertTopicInCourse(topicId, courseId);
   const durationSeconds = data.durationSeconds ? parseInt(data.durationSeconds, 10) : 0;
   const orderIndex = data.orderIndex ? parseInt(data.orderIndex, 10) : 1;
 
@@ -106,7 +120,7 @@ const createLesson = async (data, files) => {
 /**
  * Sửa 1 bài giảng (WBS 4.5)
  */
-const updateLesson = async (idRaw, data, files) => {
+const updateLesson = async (idRaw, data, files, actor = null) => {
   const id = parseInt(idRaw, 10);
   if (isNaN(id) || id <= 0) {
     const error = new Error('ID bài giảng không hợp lệ');
@@ -120,6 +134,7 @@ const updateLesson = async (idRaw, data, files) => {
     error.statusCode = 404;
     throw error;
   }
+  await access.assertCanManageCourse(actor, existing.course_id);
 
   const payload = {};
 
@@ -134,6 +149,7 @@ const updateLesson = async (idRaw, data, files) => {
 
   if (data.topicId !== undefined) {
     payload.topicId = data.topicId ? parseInt(data.topicId, 10) : null;
+    await assertTopicInCourse(payload.topicId, existing.course_id);
   }
 
   if (data.contentHtml !== undefined) {
@@ -174,7 +190,7 @@ const updateLesson = async (idRaw, data, files) => {
 /**
  * Xóa 1 bài giảng (WBS 4.6)
  */
-const deleteLesson = async (idRaw) => {
+const deleteLesson = async (idRaw, actor = null) => {
   const id = parseInt(idRaw, 10);
   if (isNaN(id) || id <= 0) {
     const error = new Error('ID bài giảng không hợp lệ');
@@ -188,6 +204,7 @@ const deleteLesson = async (idRaw) => {
     error.statusCode = 404;
     throw error;
   }
+  await access.assertCanManageCourse(actor, existing.course_id);
 
   // Dọn dẹp files
   removePhysicalFile(existing.video_url);
@@ -200,7 +217,7 @@ const deleteLesson = async (idRaw) => {
 /**
  * Xóa nhiều bài giảng (WBS 4.7)
  */
-const bulkDeleteLessons = async (ids) => {
+const bulkDeleteLessons = async (ids, actor = null) => {
   if (!Array.isArray(ids) || ids.length === 0) {
     const error = new Error('Danh sách ID bài giảng cần xóa không hợp lệ hoặc đang rỗng');
     error.statusCode = 400;
@@ -214,6 +231,8 @@ const bulkDeleteLessons = async (ids) => {
     throw error;
   }
 
+  const courseIds = await lessonModel.findCourseIdsByLessonIds(validIds);
+  await access.assertCanManageCourses(actor, courseIds);
   const deletedCount = await lessonModel.bulkDelete(validIds);
   return { deletedCount };
 };

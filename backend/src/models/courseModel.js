@@ -15,7 +15,8 @@ const findAll = async ({
   level = '',
   page = 1,
   limit = 10,
-  isPublishedOnly = false
+  isPublishedOnly = false,
+  teacherId = null
 } = {}) => {
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.max(1, parseInt(limit, 10) || 10);
@@ -25,18 +26,24 @@ const findAll = async ({
   const params = [];
 
   if (isPublishedOnly) {
-    conditions.push('is_published = TRUE');
+    conditions.push('courses.is_published = TRUE');
   }
 
   if (keyword && keyword.trim().length > 0) {
-    conditions.push('(title LIKE ? OR description LIKE ?)');
+    conditions.push('(courses.title LIKE ? OR courses.description LIKE ?)');
     const searchTerm = `%${keyword.trim()}%`;
     params.push(searchTerm, searchTerm);
   }
 
   if (level && level.trim().length > 0) {
-    conditions.push('level = ?');
+    conditions.push('courses.level = ?');
     params.push(level.trim());
+  }
+
+  // Chỉ khóa học giáo viên này phụ trách (tự tạo hoặc được phân công)
+  if (teacherId) {
+    conditions.push('EXISTS (SELECT 1 FROM course_teachers ct WHERE ct.course_id = courses.id AND ct.teacher_id = ?)');
+    params.push(Number(teacherId));
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -49,13 +56,14 @@ const findAll = async ({
   // 2. Lấy danh sách khóa học kèm số lượng bài học
   const selectQuery = `
     SELECT 
-      c.id, c.title, c.description, c.level, c.thumbnail_url, c.is_published, c.created_at, c.updated_at,
+      courses.id, courses.title, courses.description, courses.level, courses.thumbnail_url,
+      courses.is_published, courses.created_at, courses.updated_at,
       COUNT(DISTINCT l.id) AS total_lessons
-    FROM courses c
-    LEFT JOIN lessons l ON l.course_id = c.id
+    FROM courses
+    LEFT JOIN lessons l ON l.course_id = courses.id
     ${whereClause}
-    GROUP BY c.id
-    ORDER BY c.created_at DESC
+    GROUP BY courses.id
+    ORDER BY courses.created_at DESC
     LIMIT ${limitNum} OFFSET ${offset}
   `;
   const [courses] = await pool.execute(selectQuery, params);

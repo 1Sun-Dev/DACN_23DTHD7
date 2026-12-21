@@ -76,7 +76,15 @@ const runTests = async () => {
   // JWT Tokens
   const jwtSecret = process.env.JWT_SECRET || 'super_secret_jwt_key_learning_english_2026';
   const adminToken = jwt.sign({ userId: 1, email: 'admin@test.com', role: 'Admin' }, jwtSecret);
-  const teacherToken = jwt.sign({ userId: 2, email: 'teacher@test.com', role: 'Teacher' }, jwtSecret);
+  // Giáo viên thật, phụ trách khóa test (giáo viên chỉ sửa bài giảng của khóa mình phụ trách)
+  const [teacherRows] = await pool.execute("SELECT id FROM users WHERE email = 'teacher_lesson@example.com'");
+  const teacherId = teacherRows.length
+    ? teacherRows[0].id
+    : (await pool.execute(
+        "INSERT INTO users (username, email, password_hash, role) VALUES ('teacher_lesson', 'teacher_lesson@example.com', 'dummy_hash', 'Teacher')"
+      ))[0].insertId;
+  await pool.execute('INSERT INTO course_teachers (course_id, teacher_id, role) VALUES (?, ?, ?)', [testCourse.id, teacherId, 'owner']);
+  const teacherToken = jwt.sign({ userId: teacherId, email: 'teacher_lesson@example.com', role: 'Teacher' }, jwtSecret);
   const learnerToken = jwt.sign({ userId: learnerId, email: 'learner_test@example.com', role: 'Learner' }, jwtSecret);
   const otherToken = jwt.sign({ userId: otherUserId, email: 'other_user@example.com', role: 'Learner' }, jwtSecret);
 

@@ -1,4 +1,5 @@
 const adminUserModel = require('../models/adminUserModel');
+const courseTeacherModel = require('../models/courseTeacherModel');
 const { invalidateAccount } = require('../middlewares/authMiddleware');
 
 const ROLES = ['Admin', 'Teacher', 'Learner'];
@@ -15,7 +16,13 @@ const toInt = (value, fallback) => {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 };
 
-const normalizeUser = (u) => (u ? { ...u, is_active: Boolean(u.is_active), has_google: Boolean(u.has_google) } : u);
+const normalizeUser = (u) => {
+  if (!u) return u;
+  const out = { ...u, is_active: Boolean(u.is_active), has_google: Boolean(u.has_google) };
+  if (u.enrolled_count !== undefined) out.enrolled_count = Number(u.enrolled_count);
+  if (u.teaching_count !== undefined) out.teaching_count = Number(u.teaching_count);
+  return out;
+};
 
 const loadTarget = async (id) => {
   const user = await adminUserModel.findUser(id);
@@ -57,7 +64,13 @@ const adminUserService = {
 
   async getUser(id) {
     const user = await loadTarget(id);
-    return { ...normalizeUser(user), activity: await adminUserModel.getActivity(id) };
+    const [activity, enrolledCourses, teachingCourses] = await Promise.all([
+      adminUserModel.getActivity(id),
+      adminUserModel.listEnrollments(id),
+      // Học viên không phụ trách khóa nào; vẫn trả mảng rỗng để giao diện đơn giản
+      user.role === 'Learner' ? [] : courseTeacherModel.listCoursesOfTeacher(id)
+    ]);
+    return { ...normalizeUser(user), activity, enrolledCourses, teachingCourses };
   },
 
   async changeRole(actorId, id, role) {

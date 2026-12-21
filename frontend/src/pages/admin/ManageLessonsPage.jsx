@@ -11,7 +11,8 @@ import {
   Volume2,
   FileText,
   Loader2,
-  Layers
+  Layers,
+  Lock
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import lessonService from '../../services/lessonService';
@@ -24,6 +25,8 @@ const ManageLessonsPage = () => {
   const navigate = useNavigate();
 
   const [course, setCourse] = useState(null);
+  // Chưa tải xong coi như chưa có quyền; backend vẫn chặn nếu gọi thẳng API
+  const canManage = course?.can_manage === true;
   const [lessons, setLessons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -235,9 +238,15 @@ const ManageLessonsPage = () => {
             <p className="text-xs sm:text-sm text-slate-500">
               Trình độ: <span className="font-semibold text-blue-600">{course?.level}</span> &bull; Tổng số bài giảng: {lessons.length} bài
             </p>
+            {course && !canManage && (
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">
+                <Lock className="w-3.5 h-3.5" />
+                Chỉ xem: bạn không phụ trách khóa học này
+              </p>
+            )}
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className={`flex items-center space-x-3 ${canManage ? '' : 'hidden'}`}>
             {selectedIds.length > 0 && (
               <button
                 onClick={handleBulkDelete}
@@ -269,12 +278,12 @@ const ManageLessonsPage = () => {
             <div className="py-16 text-center space-y-3">
               <Layers className="w-10 h-10 text-slate-300 mx-auto" />
               <p className="text-slate-500 text-sm">Khóa học này chưa có bài giảng nào.</p>
-              <button
+              {canManage && <button
                 onClick={handleOpenCreateModal}
                 className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
               >
                 + Bấm vào đây để thêm bài giảng đầu tiên
-              </button>
+              </button>}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -285,6 +294,7 @@ const ManageLessonsPage = () => {
                       <input
                         type="checkbox"
                         checked={selectedIds.length === lessons.length && lessons.length > 0}
+                        disabled={!canManage}
                         onChange={handleSelectAll}
                         className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                       />
@@ -311,6 +321,7 @@ const ManageLessonsPage = () => {
                           <input
                             type="checkbox"
                             checked={isSelected}
+                            disabled={!canManage}
                             onChange={() => handleToggleSelect(lesson.id)}
                             className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                           />
@@ -356,20 +367,24 @@ const ManageLessonsPage = () => {
                           >
                             <FileText className="w-4 h-4" />
                           </Link>
-                          <button
-                            onClick={() => handleOpenEditModal(lesson)}
-                            className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
-                            title="Sửa bài giảng"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteSingle(lesson.id, lesson.title)}
-                            className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                            title="Xóa bài giảng"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {canManage && (
+                            <>
+                              <button
+                                onClick={() => handleOpenEditModal(lesson)}
+                                className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                                title="Sửa bài giảng"
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteSingle(lesson.id, lesson.title)}
+                                className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                                title="Xóa bài giảng"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
                         </td>
                       </tr>
                     );

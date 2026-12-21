@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   Users,
@@ -110,7 +111,76 @@ const AccountName = ({ user, isMe }) => (
       {user.email}
       {user.has_google && ' · Google'}
     </p>
+    <CourseCount user={user} />
   </div>
+);
+
+/** "Đang học 2 khóa" / "Phụ trách 3 khóa" dưới tên tài khoản */
+const CourseCount = ({ user }) => {
+  const teaching = user.role === 'Teacher';
+  const n = teaching ? user.teaching_count : user.enrolled_count;
+  if (n === undefined || user.role === 'Admin') return null;
+  return (
+    <p className={`text-xs truncate ${n > 0 ? 'text-slate-600' : 'text-slate-400'}`}>
+      {teaching
+        ? n > 0 ? `Phụ trách ${n} khóa học` : 'Chưa phụ trách khóa nào'
+        : n > 0 ? `Đang học ${n} khóa học` : 'Chưa ghi danh khóa nào'}
+    </p>
+  );
+};
+
+/** Danh sách khóa học trong ô chi tiết tài khoản */
+const CourseSection = ({ title, empty, courses, renderMeta }) => (
+  <>
+    <h4 className="mt-6 text-xs font-semibold uppercase tracking-wide text-slate-500">
+      {title} ({courses.length})
+    </h4>
+    {courses.length === 0 ? (
+      <p className="mt-2 text-sm text-slate-400">{empty}</p>
+    ) : (
+      <ul className="mt-2 space-y-2">
+        {courses.map((c) => (
+          <li key={c.id} className="rounded-xl border border-slate-200 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <Link
+                to={`/admin/courses/${c.id}/lessons`}
+                className="text-sm font-medium text-slate-900 hover:text-blue-600 line-clamp-2"
+              >
+                {c.title}
+              </Link>
+              <span className="shrink-0 text-xs font-semibold text-slate-500 bg-slate-100 rounded-md px-1.5 py-0.5">
+                {c.level}
+              </span>
+            </div>
+            {renderMeta(c)}
+          </li>
+        ))}
+      </ul>
+    )}
+  </>
+);
+
+const progressMeta = (c) => {
+  const pct = Math.round(Number(c.progress_percentage) || 0);
+  return (
+    <div className="mt-2">
+      <div className="flex justify-between text-xs text-slate-500">
+        <span>Ghi danh {formatDate(c.enrolled_at)}</span>
+        <span className="font-semibold text-slate-700">{pct}%</span>
+      </div>
+      <div className="mt-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, pct)}%` }} />
+      </div>
+    </div>
+  );
+};
+
+const teachingMeta = (c) => (
+  <p className="mt-1 text-xs text-slate-500">
+    {c.assignment === 'owner' ? 'Người tạo khóa' : 'Được phân công'} · {c.total_lessons} bài giảng ·{' '}
+    {c.total_learners} học viên
+    {!c.is_published && ' · Bản nháp'}
+  </p>
 );
 
 /** Hộp xác nhận trước khi đổi vai trò / khóa / mở khóa */
@@ -223,6 +293,26 @@ const UserDetail = ({ userId, onClose }) => {
                 </div>
               ))}
             </div>
+            {detail.role !== 'Learner' && (
+              <CourseSection
+                title="Khóa học phụ trách"
+                empty={
+                  detail.role === 'Teacher'
+                    ? 'Chưa phụ trách khóa nào. Phân công ở trang Khóa học.'
+                    : 'Quản trị viên sửa được mọi khóa học.'
+                }
+                courses={detail.teachingCourses || []}
+                renderMeta={teachingMeta}
+              />
+            )}
+            {(detail.role === 'Learner' || (detail.enrolledCourses || []).length > 0) && (
+              <CourseSection
+                title="Khóa học đang theo học"
+                empty="Chưa ghi danh khóa học nào."
+                courses={detail.enrolledCourses || []}
+                renderMeta={progressMeta}
+              />
+            )}
           </>
         )}
       </aside>

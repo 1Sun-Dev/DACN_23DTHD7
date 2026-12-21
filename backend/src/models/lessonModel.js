@@ -140,6 +140,19 @@ const deleteById = async (id) => {
 /**
  * Xóa nhiều bài giảng theo danh sách ID (WBS 4.7)
  */
+/** Các course_id (không trùng) của danh sách bài giảng */
+const findCourseIdsByLessonIds = async (ids) => {
+  if (!ids.length) return [];
+  const [rows] = await pool.query('SELECT DISTINCT course_id FROM lessons WHERE id IN (?)', [ids]);
+  return rows.map((r) => r.course_id);
+};
+
+/** course_id của 1 chủ đề, null nếu không có */
+const findTopicCourseId = async (topicId) => {
+  const [rows] = await pool.query('SELECT course_id FROM course_topics WHERE id = ? LIMIT 1', [Number(topicId)]);
+  return rows.length ? rows[0].course_id : null;
+};
+
 const bulkDelete = async (ids) => {
   if (!Array.isArray(ids) || ids.length === 0) return 0;
 
@@ -246,6 +259,8 @@ module.exports = {
   update,
   deleteById,
   bulkDelete,
+  findCourseIdsByLessonIds,
+  findTopicCourseId,
   findNotesByLessonAndUser,
   findNoteById,
   createNote,

@@ -38,7 +38,11 @@ router.put(
 // 7. Xóa 1 khóa học (Chỉ Admin / Teacher) (WBS 3.6)
 router.delete('/:id', verifyToken, authorizeRoles('Admin', 'Teacher'), courseController.deleteCourse);
 
-// 8. Đăng ký ghi danh khóa học (Học viên) (WBS 3.11)
+// 8. Phân công giáo viên phụ trách khóa học (Chỉ Admin)
+router.post('/:id/teachers', verifyToken, authorizeRoles('Admin'), courseController.assignTeacher);
+router.delete('/:id/teachers/:teacherId', verifyToken, authorizeRoles('Admin'), courseController.unassignTeacher);
+
+// 9. Đăng ký ghi danh khóa học (Học viên) (WBS 3.11)
 router.post('/:id/enroll', verifyToken, courseController.enrollCourse);
 
 module.exports = router;

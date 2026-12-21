@@ -21,6 +21,7 @@ Nền tảng học tiếng Anh trực tuyến: khóa học theo lộ trình CEFR
 - [Nhập đề TOEIC từ study4](#nhập-đề-toeic-từ-study4)
 - [Trang làm việc (Admin & Giáo viên)](#trang-làm-việc-admin--giáo-viên)
 - [Quản lý tài khoản (Admin)](#quản-lý-tài-khoản-admin)
+- [Phân quyền giảng dạy theo khóa học](#phân-quyền-giảng-dạy-theo-khóa-học)
 - [AI sinh câu hỏi (Ollama)](#ai-sinh-câu-hỏi-ollama)
 - [Kiểm thử](#kiểm-thử)
 - [Triển khai](#triển-khai)
@@ -162,6 +163,8 @@ Các file trong `database/init/` chạy theo thứ tự tên:
 | `09-exam-crawler.sql` | `question_groups`, cột nhóm câu / transcript / nguồn câu hỏi, log đồng bộ chi tiết |
 | `10-question-group-translation.sql` | Bản dịch đoạn văn Part 6/7 |
 | `11-google-login.sql` | `users.google_id` |
+| `12-ai-training-runs.sql` | Lịch sử huấn luyện AI |
+| `13-course-teachers.sql` | Giáo viên phụ trách khóa học (`course_teachers`), `vocabularies.created_by` |
 
 **Lưu ý quan trọng**
 - Docker chỉ tự chạy các file này **lần đầu** tạo volume `mysql_data`. Khi kéo code mới có migration mới, bạn phải tự chạy file đó cho DB local:
@@ -170,6 +173,10 @@ Các file trong `database/init/` chạy theo thứ tự tên:
     website_learnenglish < database/init/11-google-login.sql
   ```
 - Với DB cloud, chạy **từng file migration mới**. **Không** chạy `npm run db:migrate` trên DB đã có dữ liệu, vì lệnh này chạy lại mọi file, và một số file không chạy lại an toàn được.
+- Migration `13` có lệnh riêng, chạy lại nhiều lần vẫn an toàn (dùng được cho cả DB cloud):
+  ```bash
+  cd backend && npm run db:migrate-course-teachers
+  ```
 - Lỗi kiểu `Unknown column '...'` gần như luôn có nghĩa là DB đang dùng thiếu migration.
 
 ---
@@ -234,6 +241,23 @@ Trang làm việc → **Tài khoản** (`/admin/users`): tìm kiếm, lọc theo
 - Khóa hoặc đổi vai trò có hiệu lực ngay: mỗi request đều đọc lại trạng thái tài khoản từ DB (cache 15 giây trên mỗi server, xóa ngay khi Admin thao tác). Người bị khóa bị đăng xuất ở request kế tiếp.
 - Admin không tự khóa hay tự đổi vai trò của chính mình, và hệ thống không cho khóa / hạ quyền Admin đang hoạt động cuối cùng.
 - Không có chức năng xóa tài khoản: xóa sẽ kéo theo toàn bộ dữ liệu học tập, nên dùng khóa thay thế.
+- Danh sách ghi "Đang học N khóa" / "Phụ trách N khóa". Ô chi tiết liệt kê khóa học viên đang theo học (kèm tiến độ) và khóa giáo viên đang phụ trách (người tạo hay được phân công, số bài giảng, số học viên).
+
+## Phân quyền giảng dạy theo khóa học
+
+| | Admin | Giáo viên |
+|---|---|---|
+| Xem mọi khóa học, bài giảng, từ vựng | ✔ | ✔ (chỉ xem) |
+| Sửa / xóa khóa học, bài giảng của khóa | Mọi khóa | Khóa **mình tạo** hoặc **được Admin phân công** |
+| Thêm / sửa / xóa từ vựng của khóa | Mọi khóa | Khóa mình phụ trách |
+| Từ vựng kho chung (không thuộc khóa) | Mọi từ | Chỉ từ **chính mình thêm** |
+| Phân công / bỏ phân công giáo viên | ✔ (trang Khóa học → nút phân công) | ✖ |
+
+- Giáo viên tạo khóa học thì tự động phụ trách khóa đó. Khóa học có từ trước khi có tính năng này chưa có ai phụ trách: chỉ Admin sửa được cho tới khi phân công.
+- Từ vựng có từ trước (không rõ người thêm) trong kho chung: chỉ Admin sửa / xóa.
+- Luật được kiểm tra ở API (`403`), giao diện chỉ ẩn nút cho gọn.
+
+**Chống trùng từ vựng:** trong cùng một phạm vi (cùng khóa học, hoặc kho chung) mỗi từ chỉ có một bản, so không phân biệt hoa/thường và khoảng trắng thừa. Import Excel bỏ qua từ đã có và từ lặp trong file, rồi báo lại danh sách; thêm hoặc đổi tên thành từ đã có trả `409`. Hai người import cùng lúc vào cùng phạm vi được xếp hàng bằng `GET_LOCK` của MySQL, nên không sinh bản trùng. Cùng một từ vẫn được có ở các khóa khác nhau.
 
 ---
 
@@ -276,6 +300,7 @@ npm test                      # auth, course, lesson, vocab, exam, submission, g
 npm run test:profile
 npm run test:exam-sync        # nhập / xuất bản đề, upload study4
 npm run test:google-auth      # đăng nhập Google (token giả, không gọi Google)
+DB_NAME=course_access_test npm run test:course-access   # phân quyền khóa học + chống trùng từ vựng (tự tạo lại DB này)
 
 # Không cần DB
 npm run test:admin-users      # phân quyền, khóa / mở khóa (dữ liệu giả)
@@ -315,8 +340,9 @@ Tiền tố `/api`. Các route cần đăng nhập dùng header `Authorization: 
 |---|---|
 | Xác thực | `POST /auth/register`, `POST /auth/login`, `POST /auth/google` |
 | Hồ sơ | `GET/PUT /profile`, đổi mật khẩu, upload ảnh đại diện |
-| Khóa học & bài giảng | `/courses`, `/lessons`, ghi danh, tiến độ, ghi chú, thảo luận |
-| Từ vựng | `/vocabularies`, trạng thái thuộc từ cho flashcard |
+| Khóa học & bài giảng | `/courses` (`?mine=true`: khóa mình phụ trách), `/lessons`, ghi danh, tiến độ, ghi chú, thảo luận |
+| Phân công giáo viên | `POST /courses/:id/teachers` `{ teacherId }`, `DELETE /courses/:id/teachers/:teacherId` – Admin |
+| Từ vựng | `/vocabularies` (`?mine=true`: từ mình được sửa), import Excel bỏ qua từ trùng, trạng thái thuộc từ cho flashcard |
 | Đề thi | `GET /exams`, `POST /exams/:id/start`, `POST /exams/attempts/:id/submit`, `GET /exams/attempts/:id/review` |
 | Bài nộp & chấm điểm | `/submissions`, `/grades` |
 | Câu hỏi AI | `/ai-questions` (sinh, duyệt, loại) – Admin/Teacher |

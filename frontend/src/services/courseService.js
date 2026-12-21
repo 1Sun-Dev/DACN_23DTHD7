@@ -67,6 +67,22 @@ export const courseService = {
   },
 
   /**
+   * Admin phân công giáo viên phụ trách khóa học
+   */
+  async assignTeacher(courseId, teacherId) {
+    const response = await api.post(`/courses/${courseId}/teachers`, { teacherId });
+    return response.data || response;
+  },
+
+  /**
+   * Admin bỏ phân công giáo viên khỏi khóa học
+   */
+  async unassignTeacher(courseId, teacherId) {
+    const response = await api.delete(`/courses/${courseId}/teachers/${teacherId}`);
+    return response.data || response;
+  },
+
+  /**
    * Học viên đăng ký ghi danh vào khóa học
    * @param {number|string} courseId
    */
