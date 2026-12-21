@@ -89,6 +89,22 @@ const Navbar = () => {
     };
   }, []);
 
+  // Khi menu đang mở: khóa cuộn trang, lăn chuột chỉ cuộn trong menu (trang phía sau đứng yên).
+  // Bù độ rộng thanh cuộn để nội dung không bị xô sang phải.
+  const isAnyMenuOpen = isAvatarMenuOpen || isMobileMenuOpen;
+  useEffect(() => {
+    if (!isAnyMenuOpen) return undefined;
+    const { body, documentElement } = document;
+    const scrollbarWidth = window.innerWidth - documentElement.clientWidth;
+    const prev = { overflow: body.style.overflow, paddingRight: body.style.paddingRight };
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+    return () => {
+      body.style.overflow = prev.overflow;
+      body.style.paddingRight = prev.paddingRight;
+    };
+  }, [isAnyMenuOpen]);
+
   // Tự động đóng menu khi chuyển route
   const [lastPath, setLastPath] = useState(location.pathname);
   if (lastPath !== location.pathname) {
@@ -109,7 +125,7 @@ const Navbar = () => {
     <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Logo - Nhấn vào sẽ tải lại trang chủ */}
-        <div className="flex items-center space-x-6">
+        <div className="flex items-center space-x-6 min-w-0">
           <a
             href="/"
             onClick={handleLogoClick}
@@ -120,7 +136,7 @@ const Navbar = () => {
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-extrabold text-slate-900 text-lg sm:text-xl tracking-tight leading-none group-hover:text-blue-600 transition-colors">
+              <span className="font-extrabold text-slate-900 text-base sm:text-xl tracking-tight leading-none whitespace-nowrap group-hover:text-blue-600 transition-colors">
                 English Learn
               </span>
               <span className="hidden sm:inline-block ml-2 text-[11px] bg-blue-100 text-blue-700 font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider">
@@ -243,7 +259,7 @@ const Navbar = () => {
 
                 {/* Dropdown Menu Popup */}
                 {isAvatarMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in zoom-in-95 duration-150 origin-top-right">
+                  <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in zoom-in-95 duration-150 origin-top-right">
                     {/* Header thông tin người dùng - Click dẫn tới Hồ sơ cá nhân */}
                     <Link
                       to="/profile"
@@ -534,7 +550,7 @@ const Navbar = () => {
 
       {/* Mobile Navigation Drawer (Hỗ trợ khi thu nhỏ hoặc zoom màn hình lên 150-200%) */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-5 space-y-2 shadow-lg animate-in slide-in-from-top-2">
+        <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-5 space-y-2 shadow-lg animate-in slide-in-from-top-2 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
           <Link
             to="/"
             onClick={() => setIsMobileMenuOpen(false)}

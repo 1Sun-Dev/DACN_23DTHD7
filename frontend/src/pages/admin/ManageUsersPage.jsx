@@ -32,12 +32,86 @@ const formatDate = (value) => (value ? new Date(value).toLocaleDateString('vi-VN
 
 const Avatar = ({ user }) =>
   user.avatar_url ? (
-    <img src={getFullMediaUrl(user.avatar_url)} alt="" className="w-9 h-9 rounded-full object-cover border border-slate-200" />
+    <img src={getFullMediaUrl(user.avatar_url)} alt="" className="shrink-0 w-9 h-9 rounded-full object-cover border border-slate-200" />
   ) : (
-    <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-sm font-semibold">
+    <div className="shrink-0 w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-sm font-semibold">
       {(user.full_name || user.username || '?').charAt(0).toUpperCase()}
     </div>
   );
+
+const StatusBadge = ({ active }) =>
+  active ? (
+    <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+      Đang hoạt động
+    </span>
+  ) : (
+    <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
+      Đã khóa
+    </span>
+  );
+
+const RoleSelect = ({ user, isMe, onChange }) => (
+  <select
+    value={user.role}
+    disabled={isMe}
+    title={isMe ? 'Không thể tự đổi vai trò của chính mình' : 'Đổi vai trò'}
+    onChange={(e) => onChange(e.target.value)}
+    className={`px-2 py-1 rounded-lg border text-xs font-medium ${
+      ROLES.find((r) => r.value === user.role)?.className || ''
+    } disabled:cursor-not-allowed`}
+    aria-label={`Vai trò của ${user.username}`}
+  >
+    {ROLES.map((r) => (
+      <option key={r.value} value={r.value}>
+        {r.label}
+      </option>
+    ))}
+  </select>
+);
+
+const RowActions = ({ user, isMe, onDetail, onLock, onUnlock }) => (
+  <div className="flex justify-end gap-2">
+    <button
+      type="button"
+      onClick={onDetail}
+      className="whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-700 hover:bg-slate-50"
+    >
+      <Eye className="w-3.5 h-3.5" /> Chi tiết
+    </button>
+    {user.is_active ? (
+      <button
+        type="button"
+        disabled={isMe}
+        title={isMe ? 'Không thể tự khóa tài khoản của chính mình' : undefined}
+        onClick={onLock}
+        className="whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 text-xs text-rose-700 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        <Lock className="w-3.5 h-3.5" /> Khóa
+      </button>
+    ) : (
+      <button
+        type="button"
+        onClick={onUnlock}
+        className="whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 text-xs text-emerald-700 hover:bg-emerald-50"
+      >
+        <Unlock className="w-3.5 h-3.5" /> Mở khóa
+      </button>
+    )}
+  </div>
+);
+
+const AccountName = ({ user, isMe }) => (
+  <div className="min-w-0">
+    <p className="font-medium text-slate-900 truncate">
+      {user.full_name || user.username}
+      {isMe && <span className="ml-2 text-xs font-normal text-indigo-600">(bạn)</span>}
+    </p>
+    <p className="text-xs text-slate-500 truncate">
+      {user.email}
+      {user.has_google && ' · Google'}
+    </p>
+  </div>
+);
 
 /** Hộp xác nhận trước khi đổi vai trò / khóa / mở khóa */
 const ConfirmDialog = ({ action, onCancel, onConfirm, busy }) => {
@@ -107,7 +181,7 @@ const UserDetail = ({ userId, onClose }) => {
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/30" onClick={onClose}>
-      <aside className="h-full w-full max-w-sm overflow-y-auto bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <aside className="h-full w-full max-w-sm overflow-y-auto overscroll-contain bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold text-slate-900">Chi tiết tài khoản</h3>
           <button type="button" onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100" aria-label="Đóng">
@@ -241,21 +315,21 @@ const ManageUsersPage = () => {
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="p-3 rounded-2xl bg-indigo-100 text-indigo-600">
               <Users className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">Quản lý tài khoản</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Quản lý tài khoản</h1>
               <p className="text-sm text-slate-500">Phân quyền, khóa hoặc mở khóa tài khoản người dùng</p>
             </div>
           </div>
           <button
             type="button"
             onClick={reload}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 hover:bg-slate-50"
+            className="whitespace-nowrap inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 hover:bg-slate-50"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Làm mới
@@ -263,11 +337,11 @@ const ManageUsersPage = () => {
         </div>
 
         {stats && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
             {statCards.map(([label, n, color]) => (
-              <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className={`text-2xl font-bold ${color}`}>{n}</p>
-                <p className="text-xs text-slate-500">{label}</p>
+              <div key={label} className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+                <p className={`text-xl sm:text-2xl font-bold ${color}`}>{n}</p>
+                <p className="text-[11px] sm:text-xs text-slate-500">{label}</p>
               </div>
             ))}
           </div>
@@ -313,103 +387,74 @@ const ManageUsersPage = () => {
             </select>
           </div>
 
-          <div className="overflow-x-auto">
+          {!loading && data.users.length === 0 && (
+            <p className="px-4 py-10 text-center text-sm text-slate-500">Không có tài khoản nào khớp bộ lọc</p>
+          )}
+
+          {/* Màn hình nhỏ hơn 1024px: mỗi tài khoản là 1 thẻ (2 cột trên máy tính bảng) */}
+          <ul className="lg:hidden grid sm:grid-cols-2 gap-3 p-3">
+            {data.users.map((u) => {
+              const isMe = Number(u.id) === Number(me?.id);
+              const handlers = {
+                onDetail: () => setDetailId(u.id),
+                onLock: () => setPending({ type: 'lock', user: u }),
+                onUnlock: () => setPending({ type: 'unlock', user: u })
+              };
+              return (
+                <li key={u.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
+                  <div className="flex items-center gap-3">
+                    <Avatar user={u} />
+                    <AccountName user={u} isMe={isMe} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <RoleSelect user={u} isMe={isMe} onChange={(role) => setPending({ type: 'role', user: u, role })} />
+                    <StatusBadge active={u.is_active} />
+                    <span className="text-xs text-slate-500">Tạo {formatDate(u.created_at)}</span>
+                  </div>
+                  <RowActions user={u} isMe={isMe} {...handlers} />
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* Từ 1024px: bảng */}
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-100">
                   <th className="px-4 py-3 font-medium">Tài khoản</th>
                   <th className="px-4 py-3 font-medium">Vai trò</th>
                   <th className="px-4 py-3 font-medium">Trạng thái</th>
-                  <th className="px-4 py-3 font-medium">Ngày tạo</th>
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Ngày tạo</th>
                   <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {!loading && data.users.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
-                      Không có tài khoản nào khớp bộ lọc
-                    </td>
-                  </tr>
-                )}
                 {data.users.map((u) => {
                   const isMe = Number(u.id) === Number(me?.id);
                   return (
                     <tr key={u.id} className="border-b border-slate-50 hover:bg-slate-50/60">
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 max-w-[18rem]">
                         <div className="flex items-center gap-3">
                           <Avatar user={u} />
-                          <div className="min-w-0">
-                            <p className="font-medium text-slate-900 truncate">
-                              {u.full_name || u.username}
-                              {isMe && <span className="ml-2 text-xs font-normal text-indigo-600">(bạn)</span>}
-                            </p>
-                            <p className="text-xs text-slate-500 truncate">
-                              {u.email}
-                              {u.has_google && ' · Google'}
-                            </p>
-                          </div>
+                          <AccountName user={u} isMe={isMe} />
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <select
-                          value={u.role}
-                          disabled={isMe}
-                          title={isMe ? 'Không thể tự đổi vai trò của chính mình' : 'Đổi vai trò'}
-                          onChange={(e) => setPending({ type: 'role', user: u, role: e.target.value })}
-                          className={`px-2 py-1 rounded-lg border text-xs font-medium ${
-                            ROLES.find((r) => r.value === u.role)?.className || ''
-                          } disabled:cursor-not-allowed`}
-                          aria-label={`Vai trò của ${u.username}`}
-                        >
-                          {ROLES.map((r) => (
-                            <option key={r.value} value={r.value}>
-                              {r.label}
-                            </option>
-                          ))}
-                        </select>
+                        <RoleSelect user={u} isMe={isMe} onChange={(role) => setPending({ type: 'role', user: u, role })} />
                       </td>
                       <td className="px-4 py-3">
-                        {u.is_active ? (
-                          <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Đang hoạt động
-                          </span>
-                        ) : (
-                          <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">
-                            Đã khóa
-                          </span>
-                        )}
+                        <StatusBadge active={u.is_active} />
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{formatDate(u.created_at)}</td>
+                      <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{formatDate(u.created_at)}</td>
                       <td className="px-4 py-3">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setDetailId(u.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-700 hover:bg-slate-50"
-                          >
-                            <Eye className="w-3.5 h-3.5" /> Chi tiết
-                          </button>
-                          {u.is_active ? (
-                            <button
-                              type="button"
-                              disabled={isMe}
-                              title={isMe ? 'Không thể tự khóa tài khoản của chính mình' : undefined}
-                              onClick={() => setPending({ type: 'lock', user: u })}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 text-xs text-rose-700 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                              <Lock className="w-3.5 h-3.5" /> Khóa
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setPending({ type: 'unlock', user: u })}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 text-xs text-emerald-700 hover:bg-emerald-50"
-                            >
-                              <Unlock className="w-3.5 h-3.5" /> Mở khóa
-                            </button>
-                          )}
-                        </div>
+                        <RowActions
+                          user={u}
+                          isMe={isMe}
+                          onDetail={() => setDetailId(u.id)}
+                          onLock={() => setPending({ type: 'lock', user: u })}
+                          onUnlock={() => setPending({ type: 'unlock', user: u })}
+                        />
                       </td>
                     </tr>
                   );
