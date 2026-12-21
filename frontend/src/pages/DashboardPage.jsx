@@ -1,11 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  User,
   Award,
   Clock,
   Flame,
-  CheckCircle2,
-  Sparkles,
   ArrowRight,
   GraduationCap,
   FileQuestion,
@@ -14,9 +12,26 @@ import {
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import useAuth from '../hooks/useAuth';
+import { profileService } from '../services/profileService';
+
+const ROLE_LABEL = { Admin: 'Quản trị viên', Teacher: 'Giáo viên', Learner: 'Học viên' };
+const LEVEL_LABEL = { A1: 'A1 Beginner', A2: 'A2 Elementary', B1: 'B1 Intermediate', B2: 'B2 Upper-Intermediate', C1: 'C1 Advanced', C2: 'C2 Proficiency' };
 
 const DashboardPage = () => {
   const { user } = useAuth();
+  const [learner, setLearner] = useState(null);
+
+  // Số liệu thật từ hồ sơ học viên (chuỗi ngày học, trình độ, mục tiêu)
+  useEffect(() => {
+    let isMounted = true;
+    profileService
+      .getProfile()
+      .then((data) => isMounted && setLearner(data?.learnerProfile || null))
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
@@ -27,16 +42,13 @@ const DashboardPage = () => {
         {/* Welcome Banner */}
         <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-3xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
           <div className="relative z-10 max-w-2xl">
-            <div className="inline-flex items-center space-x-2 bg-white/20 px-3 py-1 rounded-full text-xs font-medium mb-3 backdrop-blur-xs">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>Phân hệ Quản lý người dùng &amp; Khóa học</span>
-            </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Xin chào, {user?.username}! 👋
+              Xin chào, {user?.full_name || user?.username}! 👋
             </h1>
             <p className="mt-2 text-blue-100 text-sm sm:text-base leading-relaxed">
-              Bạn đang đăng nhập vào hệ thống học tiếng Anh trực tuyến với vai trò{' '}
-              <span className="font-semibold text-white uppercase tracking-wider">{user?.role}</span>.
+              {user?.role === 'Learner' || !user?.role
+                ? 'Tiếp tục lộ trình học hôm nay nhé.'
+                : `Bạn đang đăng nhập với vai trò ${ROLE_LABEL[user.role]}.`}
             </p>
 
             {['Admin', 'Teacher'].includes(user?.role) && (
@@ -46,7 +58,7 @@ const DashboardPage = () => {
                   className="inline-flex items-center space-x-2 px-4 py-2 bg-white text-indigo-700 hover:bg-indigo-50 font-bold rounded-xl text-sm shadow-md transition hover:scale-102"
                 >
                   <LayoutDashboard className="w-4 h-4" />
-                  <span>Vào Bảng Điều Khiển Quản Trị (Admin Dashboard)</span>
+                  <span>{user?.role === 'Admin' ? 'Vào trang Quản trị' : 'Vào trang Giảng dạy'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
@@ -58,15 +70,16 @@ const DashboardPage = () => {
           </div>
         </div>
 
-        {/* User Stats / Profile Overview */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Số liệu học tập – chỉ học viên mới có hồ sơ học tập */}
+        {user?.role === 'Learner' && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center space-x-4">
             <div className="p-3 bg-amber-50 text-amber-600 rounded-xl">
               <Flame className="w-6 h-6" />
             </div>
             <div>
               <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Chuỗi Streak</p>
-              <h3 className="text-xl font-bold text-slate-900 mt-0.5">0 ngày liên tiếp</h3>
+              <h3 className="text-xl font-bold text-slate-900 mt-0.5">{learner?.current_streak ?? 0} ngày liên tiếp</h3>
             </div>
           </div>
 
@@ -75,8 +88,8 @@ const DashboardPage = () => {
               <Award className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Mục tiêu cấp độ</p>
-              <h3 className="text-xl font-bold text-slate-900 mt-0.5">A1 Beginner</h3>
+              <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Trình độ hiện tại</p>
+              <h3 className="text-xl font-bold text-slate-900 mt-0.5">{LEVEL_LABEL[learner?.current_level] || learner?.current_level || 'A1 Beginner'}</h3>
             </div>
           </div>
 
@@ -86,26 +99,15 @@ const DashboardPage = () => {
             </div>
             <div>
               <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Mục tiêu học</p>
-              <h3 className="text-xl font-bold text-slate-900 mt-0.5">30 phút / ngày</h3>
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center space-x-4">
-            <div className="p-3 bg-purple-50 text-purple-600 rounded-xl">
-              <User className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Email tài khoản</p>
-              <h3 className="text-sm font-semibold text-slate-900 mt-0.5 truncate max-w-[140px]" title={user?.email}>
-                {user?.email}
-              </h3>
+              <h3 className="text-xl font-bold text-slate-900 mt-0.5">{learner?.daily_goal_minutes ?? 30} phút / ngày</h3>
             </div>
           </div>
         </div>
+        )}
 
         {/* Study Modules Overview */}
         <div className="space-y-4">
-          <h2 className="text-xl font-bold text-slate-900">Tính năng sẵn sàng trải nghiệm</h2>
+          <h2 className="text-xl font-bold text-slate-900">Bắt đầu học</h2>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <Link
@@ -194,14 +196,6 @@ const DashboardPage = () => {
           </div>
         </div>
 
-        {/* System Architecture Badge */}
-        <div className="p-4 bg-slate-100/70 border border-slate-200 rounded-xl flex items-center justify-between text-xs text-slate-500">
-          <div className="flex items-center space-x-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>Trạng thái kết nối: Phân hệ Khóa học (WBS 3.0) &amp; Quản lý người dùng đã kích hoạt</span>
-          </div>
-          <span className="font-mono">User ID: #{user?.id}</span>
-        </div>
       </main>
       <Footer />
     </div>

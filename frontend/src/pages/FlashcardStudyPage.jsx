@@ -19,7 +19,17 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import vocabService from '../services/vocabService';
 import courseService from '../services/courseService';
-import { playPronunciation, getFullMediaUrl } from '../utils/audioUtils';
+import {
+  playPronunciation,
+  prefetchPronunciation,
+  getFullMediaUrl,
+  PRONUNCIATION_UNAVAILABLE_MESSAGE
+} from '../utils/audioUtils';
+
+/** Phát âm, báo lỗi nếu máy không phát được (thay vì im lặng) */
+const speak = async (word, audioUrl) => {
+  if (!(await playPronunciation(word, audioUrl))) toast.error(PRONUNCIATION_UNAVAILABLE_MESSAGE, { id: 'pronunciation' });
+};
 
 const FlashcardStudyPage = () => {
   const [cards, setCards] = useState([]);
@@ -170,6 +180,13 @@ const FlashcardStudyPage = () => {
 
   const currentCard = cards[currentIndex];
   const isFinished = cards.length > 0 && currentIndex >= cards.length;
+
+  // Tra trước bản ghi âm của thẻ hiện tại và thẻ kế tiếp để bấm loa là phát ngay
+  const nextCard = cards[currentIndex + 1];
+  useEffect(() => {
+    if (currentCard) prefetchPronunciation(currentCard.word, currentCard.audio_url);
+    if (nextCard) prefetchPronunciation(nextCard.word, nextCard.audio_url);
+  }, [currentCard, nextCard]);
   const progressPercent = cards.length > 0 ? Math.round(((currentIndex) / cards.length) * 100) : 0;
 
   return (
@@ -392,7 +409,7 @@ const FlashcardStudyPage = () => {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          playPronunciation(currentCard.word, currentCard.audio_url);
+                          speak(currentCard.word, currentCard.audio_url);
                         }}
                         className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-full font-bold text-xs transition active:scale-95 shadow-xs cursor-pointer"
                       >
@@ -452,7 +469,7 @@ const FlashcardStudyPage = () => {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          playPronunciation(currentCard.word, currentCard.audio_url);
+                          speak(currentCard.word, currentCard.audio_url);
                         }}
                         className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white/15 hover:bg-white/25 rounded-full text-xs font-semibold transition cursor-pointer"
                       >

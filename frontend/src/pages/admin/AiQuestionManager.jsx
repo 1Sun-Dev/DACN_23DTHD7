@@ -284,10 +284,10 @@ const AiQuestionManager = () => {
             </div>
             <div>
               <h1 className="text-xl font-bold text-slate-900">
-                Quản lý &amp; Kiểm duyệt Câu hỏi AI (Qwen-2.5-3B)
+                Câu hỏi AI
               </h1>
               <p className="text-sm text-slate-500 mt-0.5">
-                Sinh câu hỏi TOEIC cục bộ qua Ollama và kiểm duyệt Human-in-the-loop trước khi đưa vào đề thi.
+                Sinh câu hỏi TOEIC bằng AI và duyệt trước khi đưa vào đề thi.
               </p>
             </div>
           </div>
@@ -439,7 +439,7 @@ const AiQuestionManager = () => {
             <div className="mt-4 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-indigo-50 text-indigo-700 text-sm border border-indigo-100">
               <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               <span>
-                Đang gọi mô hình Qwen2.5-3B cục bộ qua Ollama (ước tính 10–30 giây/câu)...
+                Đang sinh câu hỏi (khoảng 10–30 giây mỗi câu)...
               </span>
             </div>
           )}

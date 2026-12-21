@@ -302,7 +302,7 @@ const Navbar = () => {
                           {user?.role === 'Teacher' && (
                             <span className="inline-flex items-center space-x-1 px-2 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-semibold rounded-full border border-blue-200">
                               <GraduationCap className="w-3 h-3" />
-                              <span>Giáo viên giảng dạy</span>
+                              <span>Giáo viên</span>
                             </span>
                           )}
                           {(user?.role === 'Student' || user?.role === 'Learner') && (
@@ -319,10 +319,7 @@ const Navbar = () => {
                     {isTeacherOrAdmin && (
                       <div className="py-2 border-b border-slate-100">
                         <div className="px-4 py-1 text-[11px] font-bold text-indigo-600 uppercase tracking-wider flex items-center justify-between">
-                          <span>Chức năng giáo viên</span>
-                          <span className="bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded text-[10px] font-medium">
-                            Quản lý
-                          </span>
+                          <span>{user?.role === 'Admin' ? 'Quản trị' : 'Giảng dạy'}</span>
                         </div>
 
                         {/* Dashboard Quản Trị */}
@@ -335,7 +332,7 @@ const Navbar = () => {
                             <LayoutDashboard className="w-4 h-4" />
                           </div>
                           <div>
-                            <span className="font-semibold block leading-tight">Dashboard Admin</span>
+                            <span className="font-semibold block leading-tight">{user?.role === 'Admin' ? 'Trang Quản trị' : 'Trang Giảng dạy'}</span>
                             <span className="text-[11px] text-slate-400">Tổng quan &amp; thống kê</span>
                           </div>
                         </Link>
@@ -442,8 +439,8 @@ const Navbar = () => {
                             <Bot className="w-4 h-4" />
                           </div>
                           <div>
-                            <span className="font-medium block leading-tight">Câu hỏi AI (Ollama)</span>
-                            <span className="text-[11px] text-slate-400">Sinh &amp; duyệt câu hỏi Qwen-2.5</span>
+                            <span className="font-medium block leading-tight">Câu hỏi AI</span>
+                            <span className="text-[11px] text-slate-400">Sinh &amp; duyệt câu hỏi luyện tập</span>
                           </div>
                         </Link>
 
@@ -458,7 +455,7 @@ const Navbar = () => {
                           </div>
                           <div>
                             <span className="font-medium block leading-tight">Đồng bộ Đề thi</span>
-                            <span className="text-[11px] text-slate-400">Auto-Sync &amp; lịch sử đồng bộ</span>
+                            <span className="text-[11px] text-slate-400">Nhập đề &amp; lịch sử đồng bộ</span>
                           </div>
                         </Link>
                       </div>
@@ -635,7 +632,7 @@ const Navbar = () => {
               {isTeacherOrAdmin && (
                 <div className="border-t border-slate-100 my-2 pt-2">
                   <p className="px-3 text-xs font-bold text-indigo-600 uppercase tracking-wider mb-1">
-                    Chức năng giáo viên
+                    {user?.role === 'Admin' ? 'Quản trị' : 'Giảng dạy'}
                   </p>
                   <Link
                     to="/admin"
@@ -643,7 +640,7 @@ const Navbar = () => {
                     className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-indigo-600 bg-indigo-50 font-semibold"
                   >
                     <LayoutDashboard className="w-4 h-4" />
-                    <span>Dashboard Admin</span>
+                    <span>{user?.role === 'Admin' ? 'Trang Quản trị' : 'Trang Giảng dạy'}</span>
                   </Link>
                   <Link
                     to="/admin/courses"
@@ -701,7 +698,7 @@ const Navbar = () => {
                     className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
                   >
                     <Bot className="w-4 h-4 text-indigo-600" />
-                    <span>Câu hỏi AI (Ollama)</span>
+                    <span>Câu hỏi AI</span>
                   </Link>
                   <Link
                     to="/admin/exam-sync"

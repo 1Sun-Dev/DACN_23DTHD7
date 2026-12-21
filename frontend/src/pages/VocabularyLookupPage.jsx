@@ -17,7 +17,17 @@ import Footer from '../components/Footer';
 import vocabService from '../services/vocabService';
 import courseService from '../services/courseService';
 import useAuth from '../hooks/useAuth';
-import { playPronunciation, getFullMediaUrl } from '../utils/audioUtils';
+import {
+  playPronunciation,
+  prefetchPronunciation,
+  getFullMediaUrl,
+  PRONUNCIATION_UNAVAILABLE_MESSAGE
+} from '../utils/audioUtils';
+
+/** Phát âm, báo lỗi nếu máy không phát được (thay vì im lặng) */
+const speak = async (word, audioUrl) => {
+  if (!(await playPronunciation(word, audioUrl))) toast.error(PRONUNCIATION_UNAVAILABLE_MESSAGE, { id: 'pronunciation' });
+};
 
 const VocabularyLookupPage = () => {
   const { isAuthenticated } = useAuth();
@@ -259,7 +269,8 @@ const VocabularyLookupPage = () => {
 
                       {/* Nút loa phát âm IPA */}
                       <button
-                        onClick={() => playPronunciation(vocab.word, vocab.audio_url)}
+                        onMouseEnter={() => prefetchPronunciation(vocab.word, vocab.audio_url)}
+                        onClick={() => speak(vocab.word, vocab.audio_url)}
                         title="Phát âm từ vựng"
                         className="p-2 text-blue-600 hover:text-white hover:bg-blue-600 active:scale-95 bg-blue-50 rounded-xl transition cursor-pointer"
                       >

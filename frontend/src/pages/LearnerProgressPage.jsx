@@ -4,7 +4,6 @@ import {
   Award,
   Flame,
   BookOpen,
-  Sparkles,
   Download,
   Loader2,
   FileCheck,
@@ -229,10 +228,6 @@ const LearnerProgressPage = () => {
         {/* Banner Section */}
         <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-indigo-900 rounded-3xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
           <div className="relative z-10 max-w-2xl space-y-2">
-            <div className="inline-flex items-center space-x-2 bg-white/20 px-3 py-1 rounded-full text-xs font-medium backdrop-blur-xs">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>Phân hệ 9.0: Bảng Điểm &amp; Chứng Nhận Hoàn Thành</span>
-            </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Tiến Độ Học Tập &amp; Đánh Giá Năng Lực
             </h1>

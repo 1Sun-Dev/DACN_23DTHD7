@@ -12,7 +12,6 @@ import {
   ArrowRight,
   TrendingUp,
   Clock,
-  Sparkles,
   CheckCircle2,
   PenTool,
   Mic,
@@ -230,14 +229,10 @@ const AdminDashboardPage = () => {
         {/* Banner Quản Trị Hero */}
         <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-900 rounded-3xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
           <div className="relative z-10 max-w-3xl space-y-4">
-            <div className="inline-flex items-center space-x-2 bg-white/10 px-3.5 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md border border-white/10">
-              <Sparkles className="w-4 h-4 text-amber-300" />
-              <span>Trung tâm Quản trị &amp; Giảng dạy Trực tuyến</span>
-            </div>
 
             <div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight">
-                Bảng Điều Khiển Quản Trị Hệ Thống
+                {user?.role === 'Admin' ? 'Trang Quản trị' : 'Trang Giảng dạy'}
               </h1>
               <p className="mt-2 text-slate-300 text-sm sm:text-base leading-relaxed">
                 Xin chào,{' '}

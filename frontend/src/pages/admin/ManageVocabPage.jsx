@@ -17,7 +17,17 @@ import {
 import Navbar from '../../components/Navbar';
 import vocabService from '../../services/vocabService';
 import courseService from '../../services/courseService';
-import { playPronunciation, getFullMediaUrl } from '../../utils/audioUtils';
+import {
+  playPronunciation,
+  prefetchPronunciation,
+  getFullMediaUrl,
+  PRONUNCIATION_UNAVAILABLE_MESSAGE
+} from '../../utils/audioUtils';
+
+/** Phát âm, báo lỗi nếu máy không phát được (thay vì im lặng) */
+const speak = async (word, audioUrl) => {
+  if (!(await playPronunciation(word, audioUrl))) toast.error(PRONUNCIATION_UNAVAILABLE_MESSAGE, { id: 'pronunciation' });
+};
 
 const PART_OF_SPEECH_OPTIONS = [
   'noun',
@@ -420,7 +430,8 @@ const ManageVocabPage = () => {
                           <div className="font-bold text-slate-900 text-sm flex items-center space-x-1.5">
                             <span>{v.word}</span>
                             <button
-                              onClick={() => playPronunciation(v.word, v.audio_url)}
+                              onMouseEnter={() => prefetchPronunciation(v.word, v.audio_url)}
+                        onClick={() => speak(v.word, v.audio_url)}
                               title="Nghe phát âm"
                               className="p-1 text-blue-600 hover:bg-blue-50 rounded-md transition cursor-pointer"
                             >

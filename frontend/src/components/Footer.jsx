@@ -1,10 +1,6 @@
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
-  Mail,
-  Phone,
-  MapPin,
-  Heart,
   ShieldCheck,
   GraduationCap,
   Sparkles
@@ -33,7 +29,7 @@ const Footer = () => {
               </div>
               <div>
                 <h4 className="text-white font-bold text-sm">Trợ lý AI thông minh</h4>
-                <p className="text-xs text-slate-400 mt-0.5">Sinh đề thi thử, phân tích phát âm &amp; hỗ trợ giải thích</p>
+                <p className="text-xs text-slate-400 mt-0.5">Sinh câu hỏi luyện tập kèm giải thích tiếng Việt</p>
               </div>
             </div>
 
@@ -43,7 +39,7 @@ const Footer = () => {
               </div>
               <div>
                 <h4 className="text-white font-bold text-sm">Chứng nhận hoàn thành</h4>
-                <p className="text-xs text-slate-400 mt-0.5">Cấp chứng chỉ điện tử &amp; hỗ trợ xuất file PDF chính thức</p>
+                <p className="text-xs text-slate-400 mt-0.5">Nhận chứng nhận khi hoàn thành khóa học</p>
               </div>
             </div>
           </div>
@@ -52,7 +48,7 @@ const Footer = () => {
 
       {/* Main Footer Links */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12">
           {/* Brand Info (2 cột trên desktop) */}
           <div className="lg:col-span-2 space-y-4">
             <Link to="/" className="inline-flex items-center space-x-2.5 group">
@@ -68,23 +64,8 @@ const Footer = () => {
             </Link>
 
             <p className="text-sm text-slate-400 leading-relaxed max-w-sm">
-              Nền tảng học và luyện thi tiếng Anh trực tuyến toàn diện, cung cấp lộ trình học cá nhân hóa, kho từ vựng phong phú, bài thi thử chuẩn format và trợ lý AI đồng hành 24/7.
+              Nền tảng học và luyện thi tiếng Anh trực tuyến toàn diện, cung cấp lộ trình học cá nhân hóa, kho từ vựng phong phú, đề thi thử TOEIC và câu hỏi luyện tập do AI sinh kèm giải thích tiếng Việt.
             </p>
-
-            <div className="space-y-2.5 pt-2 text-xs text-slate-400">
-              <div className="flex items-center space-x-2.5">
-                <Phone className="w-4 h-4 text-blue-400 shrink-0" />
-                <span>Hotline hỗ trợ: <strong className="text-slate-200">1900 6868</strong> (08:00 - 21:00)</span>
-              </div>
-              <div className="flex items-center space-x-2.5">
-                <Mail className="w-4 h-4 text-blue-400 shrink-0" />
-                <span>Email: <strong className="text-slate-200">support@englishlearn.vn</strong></span>
-              </div>
-              <div className="flex items-center space-x-2.5">
-                <MapPin className="w-4 h-4 text-blue-400 shrink-0" />
-                <span>Trụ sở chính: Hà Nội &amp; TP. Hồ Chí Minh, Việt Nam</span>
-              </div>
-            </div>
           </div>
 
           {/* Cột 1: Khám phá & Học tập */}
@@ -144,56 +125,15 @@ const Footer = () => {
               </li>
             </ul>
           </div>
-
-          {/* Cột 3: Hỗ trợ & Điều khoản */}
-          <div>
-            <h4 className="text-white font-bold text-xs tracking-wider uppercase mb-4">
-              Hỗ trợ &amp; Điều khoản
-            </h4>
-            <ul className="space-y-2.5 text-sm">
-              <li>
-                <span className="text-slate-400 hover:text-white transition cursor-pointer">
-                  Hướng dẫn học viên
-                </span>
-              </li>
-              <li>
-                <span className="text-slate-400 hover:text-white transition cursor-pointer">
-                  Quy định &amp; Điều khoản
-                </span>
-              </li>
-              <li>
-                <span className="text-slate-400 hover:text-white transition cursor-pointer">
-                  Chính sách bảo mật
-                </span>
-              </li>
-              <li>
-                <span className="text-slate-400 hover:text-white transition cursor-pointer">
-                  Câu hỏi thường gặp (FAQ)
-                </span>
-              </li>
-            </ul>
-          </div>
         </div>
       </div>
 
-      {/* Bottom Bar: Bản quyền & Trạng thái */}
+      {/* Bottom Bar: Bản quyền */}
       <div className="border-t border-slate-800 bg-slate-950/70 py-6">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center text-xs text-slate-400 text-center">
           <p>
             © {new Date().getFullYear()} <strong className="text-slate-200">English Learn Platform</strong>. Tất cả các quyền được bảo lưu.
           </p>
-
-          <div className="flex items-center space-x-6">
-            <span className="inline-flex items-center gap-1.5 text-slate-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Hệ thống hoạt động ổn định</span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-slate-400">
-              <span>Được xây dựng với</span>
-              <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500 inline" />
-              <span>cho người học tiếng Anh</span>
-            </span>
-          </div>
         </div>
       </div>
     </footer>

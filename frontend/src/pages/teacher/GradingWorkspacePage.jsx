@@ -300,10 +300,6 @@ const GradingWorkspacePage = () => {
         {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center space-x-1.5 bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-full mb-2">
-              <Award className="w-3.5 h-3.5" />
-              <span>Phân hệ 9.0: Quản Lý Điểm Học Tập &amp; Đánh Giá</span>
-            </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               Không Gian Chấm Bài &amp; Bảng Điểm
             </h1>
