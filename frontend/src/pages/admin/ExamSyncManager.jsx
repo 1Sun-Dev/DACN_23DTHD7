@@ -40,7 +40,11 @@ const OUTCOME_TEXT = {
   FAILED: 'Lỗi, không nhập được'
 };
 
-const TRIGGER_TEXT = { upload: 'Upload', feed: 'Feed JSON', cli: 'Crawler CLI' };
+const TRIGGER_TEXT = { upload: 'Upload', feed: 'Feed JSON', cli: 'Dòng lệnh (CLI)' };
+
+/** Người chạy: tài khoản bấm nút; lượt không gắn tài khoản là lịch/webhook (feed) hoặc dòng lệnh */
+const runnerLabel = (log) =>
+  log.triggered_by_name || (log.trigger_type === 'feed' ? 'Tự động' : log.trigger_type === 'cli' ? 'Dòng lệnh' : '-');
 
 const EXAM_TABS = [
   { key: 'all', label: 'Tất cả' },
@@ -514,14 +518,44 @@ const SyncedExamsSection = ({ reloadKey, onChanged }) => {
 
 /* ---------------------------------------------------------------- Lịch sử */
 
+/** Dải trạng thái đồng bộ tự động (lịch chạy + webhook) */
+const AutoSyncStatus = ({ schedule }) => {
+  if (!schedule) return null;
+  const items = [
+    [
+      'Lịch tự động',
+      schedule.enabled ? `Mỗi ${schedule.intervalMinutes} phút` : 'Tắt (đặt EXAM_SYNC_INTERVAL_MINUTES)',
+      schedule.enabled
+    ],
+    ['Webhook nguồn đề', schedule.webhookEnabled ? 'Đang bật' : 'Tắt (đặt EXAM_SYNC_WEBHOOK_SECRET)', schedule.webhookEnabled],
+    ['Lượt tự động gần nhất', schedule.lastRunAt ? `${formatDate(schedule.lastRunAt)} · ${schedule.lastStatus}` : 'Chưa chạy từ lần khởi động server', Boolean(schedule.lastRunAt)],
+    ['Lượt kế tiếp', schedule.nextRunAt ? formatDate(schedule.nextRunAt) : '-', Boolean(schedule.nextRunAt)]
+  ];
+  return (
+    <div className="px-6 py-3 border-b border-slate-200 bg-slate-50/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+      {items.map(([label, value, on]) => (
+        <div key={label}>
+          <div className="text-slate-500">{label}</div>
+          <div className={`font-semibold ${on ? 'text-emerald-700' : 'text-slate-600'}`}>{value}</div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const SyncLogsSection = ({ reloadKey }) => {
   const [logs, setLogs] = useState([]);
+  const [schedule, setSchedule] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
     const load = async () => {
       setLoading(true);
+      examSyncApi
+        .getSchedule()
+        .then((res) => isMounted && setSchedule(res?.data || null))
+        .catch(() => {});
       try {
         const res = await examSyncApi.getExamSyncLogs(30);
         if (isMounted) setLogs(res?.data || []);
@@ -546,6 +580,7 @@ const SyncLogsSection = ({ reloadKey }) => {
         </div>
         <span className="text-xs text-slate-500 font-medium">{logs.length} lượt gần nhất</span>
       </div>
+      <AutoSyncStatus schedule={schedule} />
 
       {loading ? (
         <div className="py-12 flex items-center justify-center gap-2 text-slate-500 text-sm">
@@ -578,7 +613,7 @@ const SyncLogsSection = ({ reloadKey }) => {
                     <div className="font-mono text-slate-700">{log.source_name}</div>
                     <div className="text-slate-500">{TRIGGER_TEXT[log.trigger_type] || log.trigger_type || '-'}</div>
                   </td>
-                  <td className="px-5 py-3.5 text-xs text-slate-600">{log.triggered_by_name || '-'}</td>
+                  <td className="px-5 py-3.5 text-xs text-slate-600">{runnerLabel(log)}</td>
                   <td className="px-5 py-3.5 whitespace-nowrap">
                     <StatusBadge status={log.status} />
                   </td>

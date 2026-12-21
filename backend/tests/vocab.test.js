@@ -5,6 +5,8 @@ const path = require('path');
 const jwt = require('jsonwebtoken');
 const XLSX = require('xlsx');
 const app = require('../src/app');
+// Token trong test là token tự ký cho id giả: bỏ tra cứu DB, giữ vai trò trong token
+require('../src/middlewares/authMiddleware').setAccountLookup(async () => ({ is_active: 1 }));
 const { pool } = require('../src/config/db');
 
 const request = (server, options, body = null, headers = {}) => {

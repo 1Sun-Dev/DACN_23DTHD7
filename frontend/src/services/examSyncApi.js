@@ -30,6 +30,11 @@ const examSyncApi = {
     return api.get('/exam-sync/logs', { params: { limit } });
   },
 
+  /** Trạng thái đồng bộ tự động: lịch (EXAM_SYNC_INTERVAL_MINUTES) + webhook */
+  getSchedule() {
+    return api.get('/exam-sync/schedule');
+  },
+
   /** @param {{ status?: 'all'|'draft'|'published'|'changed', page?: number, limit?: number }} params */
   listSyncedExams(params = {}) {
     return api.get('/exam-sync/exams', { params });

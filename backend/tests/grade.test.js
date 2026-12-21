@@ -2,6 +2,8 @@ const assert = require('assert');
 const http = require('http');
 const jwt = require('jsonwebtoken');
 const app = require('../src/app');
+// Token trong test là token tự ký cho id giả: bỏ tra cứu DB, giữ vai trò trong token
+require('../src/middlewares/authMiddleware').setAccountLookup(async () => ({ is_active: 1 }));
 const { pool } = require('../src/config/db');
 const seedExercises = require('../src/utils/seedExercises');
 

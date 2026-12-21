@@ -19,6 +19,7 @@ import {
   Menu,
   X,
   ShieldCheck,
+  Users,
   GraduationCap,
   UserCheck,
   User,
@@ -398,6 +399,23 @@ const Navbar = () => {
                           </div>
                         </Link>
 
+                        {/* Quản lý tài khoản – chỉ Admin */}
+                        {user?.role === 'Admin' && (
+                          <Link
+                            to="/admin/users"
+                            onClick={() => setIsAvatarMenuOpen(false)}
+                            className="flex items-center px-4 py-2 text-sm text-slate-700 hover:bg-violet-50 hover:text-violet-600 transition group"
+                          >
+                            <div className="p-1.5 bg-violet-100/70 text-violet-600 rounded-lg mr-3 group-hover:bg-violet-600 group-hover:text-white transition">
+                              <Users className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <span className="font-medium block leading-tight">Quản lý tài khoản</span>
+                              <span className="text-[11px] text-slate-400">Phân quyền, khóa / mở khóa</span>
+                            </div>
+                          </Link>
+                        )}
+
                         {/* Sinh & Duyệt Câu hỏi AI */}
                         <Link
                           to="/admin/ai-questions"
@@ -651,6 +669,16 @@ const Navbar = () => {
                     <Bell className="w-4 h-4 text-rose-600" />
                     <span>QL Thông báo</span>
                   </Link>
+                  {user?.role === 'Admin' && (
+                    <Link
+                      to="/admin/users"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
+                    >
+                      <Users className="w-4 h-4 text-violet-600" />
+                      <span>Quản lý tài khoản</span>
+                    </Link>
+                  )}
                   <Link
                     to="/admin/ai-questions"
                     onClick={() => setIsMobileMenuOpen(false)}

@@ -29,6 +29,7 @@ import ManageNotificationsPage from './pages/admin/ManageNotificationsPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import AiQuestionManager from './pages/admin/AiQuestionManager';
 import ExamSyncManager from './pages/admin/ExamSyncManager';
+import ManageUsersPage from './pages/admin/ManageUsersPage';
 import SyncedExamPreviewPage from './pages/admin/SyncedExamPreviewPage';
 import ProfilePage from './pages/ProfilePage';
 
@@ -181,6 +182,15 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
                 <ManageExamsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin/users"
+            element={
+              <ProtectedRoute allowedRoles={['Admin']}>
+                <ManageUsersPage />
               </ProtectedRoute>
             }
           />

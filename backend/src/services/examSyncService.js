@@ -213,7 +213,7 @@ const examSyncService = {
           status: 'FAILED',
           error_message: err.message,
           execution_time_ms: executionTimeMs,
-          trigger_type: 'feed',
+          trigger_type: ctx.triggerType || 'feed',
           triggered_by: ctx.triggeredBy || null
         })
         .catch((logErr) => console.error('❌ [ExamSync] Không thể ghi log lỗi:', logErr.message));
@@ -230,7 +230,7 @@ const examSyncService = {
     }
 
     const result = await this.importExamFeeds(feeds.slice(0, MAX_EXAMS_PER_IMPORT), {
-      triggerType: 'feed',
+      triggerType: ctx.triggerType || 'feed',
       triggeredBy: ctx.triggeredBy || null,
       sourceName
     });

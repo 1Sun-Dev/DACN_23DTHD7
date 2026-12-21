@@ -29,8 +29,11 @@ api.interceptors.response.use(
     return response.data;
   },
   (error) => {
-    // Xử lý khi Token hết hạn hoặc chưa xác thực (401)
-    if (error.response && error.response.status === 401) {
+    // Xử lý khi Token hết hạn / chưa xác thực (401) hoặc tài khoản vừa bị Admin khóa
+    if (
+      error.response &&
+      (error.response.status === 401 || error.response.data?.code === 'ACCOUNT_LOCKED')
+    ) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       window.dispatchEvent(new Event('storage'));

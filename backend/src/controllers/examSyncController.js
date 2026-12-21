@@ -1,4 +1,17 @@
+const crypto = require('crypto');
 const examSyncService = require('../services/examSyncService');
+const examSyncScheduler = require('../jobs/examSyncScheduler');
+
+const MIN_WEBHOOK_SECRET_LENGTH = 16;
+
+/** So khớp khóa webhook (độ dài khác nhau vẫn so trong thời gian hằng) */
+const webhookSecretMatches = (provided) => {
+  const expected = process.env.EXAM_SYNC_WEBHOOK_SECRET || '';
+  if (expected.length < MIN_WEBHOOK_SECRET_LENGTH || typeof provided !== 'string') return false;
+  const a = crypto.createHash('sha256').update(provided).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+};
 
 const STATUS_MESSAGES = {
   DOWNLOADED: (r) => `Đã nhập ${r.newExamsCount} đề mới ở trạng thái nháp, chờ xuất bản`,
@@ -40,6 +53,42 @@ const examSyncController = {
     } catch (err) {
       return next(err);
     }
+  },
+
+  /**
+   * POST /api/exam-sync/webhook – nguồn đề gọi khi có cập nhật (header X-Sync-Secret).
+   * Tắt (404) khi chưa đặt EXAM_SYNC_WEBHOOK_SECRET (tối thiểu 16 ký tự).
+   */
+  async webhook(req, res, next) {
+    try {
+      const secret = process.env.EXAM_SYNC_WEBHOOK_SECRET || '';
+      if (secret.length < MIN_WEBHOOK_SECRET_LENGTH) {
+        return res.status(404).json({ success: false, message: 'Webhook đồng bộ đề chưa được bật' });
+      }
+      if (!webhookSecretMatches(req.get('x-sync-secret'))) {
+        return res.status(401).json({ success: false, message: 'Sai khóa webhook' });
+      }
+      const result = await examSyncScheduler.runOnce('webhook');
+      if (result.skipped) {
+        return res.status(202).json({ success: true, message: result.reason });
+      }
+      return sendSyncResult(res, { results: [], ...result });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  /** GET /api/exam-sync/schedule – trạng thái đồng bộ tự động (lịch + webhook) */
+  async getSchedule(req, res) {
+    const secret = process.env.EXAM_SYNC_WEBHOOK_SECRET || '';
+    return res.json({
+      success: true,
+      data: {
+        ...examSyncScheduler.getStatus(),
+        webhookEnabled: secret.length >= MIN_WEBHOOK_SECRET_LENGTH,
+        sourceConfigured: Boolean(process.env.EXAM_SOURCE_URL?.trim())
+      }
+    });
   },
 
   /**

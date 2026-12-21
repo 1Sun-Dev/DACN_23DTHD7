@@ -19,6 +19,7 @@ Nền tảng học tiếng Anh trực tuyến: khóa học theo lộ trình CEFR
 - [Cơ sở dữ liệu & migration](#cơ-sở-dữ-liệu--migration)
 - [Đăng nhập bằng Google](#đăng-nhập-bằng-google)
 - [Nhập đề TOEIC từ study4](#nhập-đề-toeic-từ-study4)
+- [Quản lý tài khoản (Admin)](#quản-lý-tài-khoản-admin)
 - [AI sinh câu hỏi (Ollama)](#ai-sinh-câu-hỏi-ollama)
 - [Kiểm thử](#kiểm-thử)
 - [Triển khai](#triển-khai)
@@ -135,6 +136,8 @@ Sau đó đăng xuất rồi đăng nhập lại.
 | `GOOGLE_CLIENT_ID` | OAuth Client ID cho đăng nhập Google |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Máy chủ Ollama & tên model sinh câu hỏi |
 | `EXAM_SOURCE_URL` | Feed JSON cho nút "Đồng bộ từ feed JSON" (mặc định là mock nội bộ) |
+| `EXAM_SYNC_INTERVAL_MINUTES` | Tự động đồng bộ feed mỗi N phút (trống = tắt, tối thiểu 5) |
+| `EXAM_SYNC_WEBHOOK_SECRET` | Khóa của webhook đồng bộ đề (trống = tắt, tối thiểu 16 ký tự) |
 
 ### `frontend/.env`
 | Biến | Ý nghĩa |
@@ -204,6 +207,29 @@ node src/scripts/scrubStudy4Fixture.js "<đáp-án-chi-tiết>.html" "<kết-qu�
 
 `.gitignore` chỉ cho phép commit các file đã làm sạch tên `study4-*.html`.
 
+### Đồng bộ tự động và bằng dòng lệnh
+
+Ngoài nút trên trang, đề còn được đồng bộ theo 3 cách. Mỗi lượt đều ghi một dòng nhật ký (kết quả, số đề mới, số câu lỗi, thông báo lỗi, thời gian chạy). Đề trùng **mã đề gốc** (`source_exam_id`) và cùng **checksum** thì bỏ qua; trùng mã đề nhưng khác checksum thì được đánh dấu "Nguồn thay đổi" để Admin xử lý.
+
+- **Theo lịch:** đặt `EXAM_SYNC_INTERVAL_MINUTES` (tối thiểu 5). Server tự đọc `EXAM_SOURCE_URL` theo chu kỳ. Render gói Free ngủ khi không có truy cập, nên lịch chỉ chạy lúc server thức.
+- **Webhook khi nguồn cập nhật:** đặt `EXAM_SYNC_WEBHOOK_SECRET` (tối thiểu 16 ký tự), rồi để nguồn đề gọi `POST /api/exam-sync/webhook` kèm header `X-Sync-Secret`.
+- **Dòng lệnh** (dùng DB trong `backend/.env`):
+
+```bash
+cd backend
+npm run exam:sync                                          # đọc feed EXAM_SOURCE_URL
+npm run exam:sync -- path/to/feed.json                     # nhập file ExamFeed JSON
+npm run exam:sync -- --study4 details.html [result.html]   # nhập HTML study4
+```
+
+## Quản lý tài khoản (Admin)
+
+Menu ảnh đại diện → **Quản lý tài khoản** (`/admin/users`): tìm kiếm, lọc theo vai trò và trạng thái, xem chi tiết, đổi vai trò, khóa / mở khóa.
+
+- Khóa hoặc đổi vai trò có hiệu lực ngay: mỗi request đều đọc lại trạng thái tài khoản từ DB (cache 15 giây trên mỗi server, xóa ngay khi Admin thao tác). Người bị khóa bị đăng xuất ở request kế tiếp.
+- Admin không tự khóa hay tự đổi vai trò của chính mình, và hệ thống không cho khóa / hạ quyền Admin đang hoạt động cuối cùng.
+- Không có chức năng xóa tài khoản: xóa sẽ kéo theo toàn bộ dữ liệu học tập, nên dùng khóa thay thế.
+
 ---
 
 ## AI sinh câu hỏi (Ollama)
@@ -247,6 +273,8 @@ npm run test:exam-sync        # nhập / xuất bản đề, upload study4
 npm run test:google-auth      # đăng nhập Google (token giả, không gọi Google)
 
 # Không cần DB
+npm run test:admin-users      # phân quyền, khóa / mở khóa (dữ liệu giả)
+npm run test:exam-sync-auto   # lịch, webhook, CLI đồng bộ đề (dữ liệu giả)
 npm run test:exam-feed
 npm run test:study4-parser
 npm run test:toeic-score
@@ -287,7 +315,8 @@ Tiền tố `/api`. Các route cần đăng nhập dùng header `Authorization: 
 | Đề thi | `GET /exams`, `POST /exams/:id/start`, `POST /exams/attempts/:id/submit`, `GET /exams/attempts/:id/review` |
 | Bài nộp & chấm điểm | `/submissions`, `/grades` |
 | Câu hỏi AI | `/ai-questions` (sinh, duyệt, loại) – Admin/Teacher |
-| Đồng bộ đề thi | `POST /exam-sync/upload`, `POST /exam-sync/import`, `GET /exam-sync/exams`, `POST /exam-sync/exams/:id/publish`, … – Admin/Teacher |
+| Quản lý tài khoản | `GET /admin/users`, `GET /admin/users/:id`, `PATCH /admin/users/:id/role`, `PATCH /admin/users/:id/status` – Admin |
+| Đồng bộ đề thi | `POST /exam-sync/upload`, `POST /exam-sync/import`, `GET /exam-sync/exams`, `GET /exam-sync/schedule`, `POST /exam-sync/exams/:id/publish`, … – Admin/Teacher; `POST /exam-sync/webhook` – khóa bí mật |
 | Thông báo | `/notifications` |
 
 Chi tiết thiết kế phần nhập đề: [`docs/plans/exam-crawler-study4.md`](docs/plans/exam-crawler-study4.md).

@@ -4,7 +4,10 @@ const examSyncController = require('../controllers/examSyncController');
 const { verifyToken, authorizeRoles } = require('../middlewares/authMiddleware');
 const { uploadStudy4Html } = require('../middlewares/uploadMiddleware');
 
-// Toàn bộ chức năng đồng bộ đề thi dành cho Admin & Teacher
+// Nguồn đề gọi khi có cập nhật – xác thực bằng khóa bí mật, không dùng tài khoản người dùng
+router.post('/webhook', examSyncController.webhook);
+
+// Toàn bộ chức năng đồng bộ đề thi còn lại dành cho Admin & Teacher
 router.use(verifyToken, authorizeRoles('Admin', 'Teacher'));
 
 // Chặn id không phải số nguyên dương trước khi vào controller
@@ -20,8 +23,9 @@ router.post('/trigger', examSyncController.triggerSync); // feed JSON từ EXAM_
 router.post('/import', examSyncController.importFeed); // body = ExamFeed JSON
 router.post('/upload', uploadStudy4Html, examSyncController.uploadStudy4); // HTML study4 (details + result)
 
-// Lịch sử
+// Lịch sử + trạng thái đồng bộ tự động
 router.get('/logs', examSyncController.getLogs);
+router.get('/schedule', examSyncController.getSchedule);
 
 // Quản lý đề đồng bộ (nháp / xuất bản / thay đổi nguồn)
 router.get('/exams', examSyncController.listSyncedExams);

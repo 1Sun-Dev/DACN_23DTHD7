@@ -21,11 +21,14 @@
     "test:ai-training": "node tests/aiTraining.test.js",
     "test:exam-feed": "node tests/examFeedValidator.test.js",
     "test:exam-sync": "node tests/examSync.test.js",
+    "test:exam-sync-auto": "node tests/examSyncAutomation.test.js",
     "test:study4-parser": "node tests/study4Parser.test.js",
     "test:toeic-score": "node tests/toeicScore.test.js",
     "test:google-auth": "node tests/googleAuth.test.js",
+    "test:admin-users": "node tests/adminUsers.test.js",
     "db:migrate": "node src/utils/migrateCloudDb.js",
-    "ai:install-model": "node src/scripts/installTrainedModel.js"
+    "ai:install-model": "node src/scripts/installTrainedModel.js",
+    "exam:sync": "node src/scripts/syncExams.js"
   },
   "keywords": [],
   "type": "commonjs",
