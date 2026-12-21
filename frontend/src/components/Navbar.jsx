@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useContext } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -12,26 +12,23 @@ import {
   FileQuestion,
   PenTool,
   TrendingUp,
-  Award,
-  Bell,
   LayoutDashboard,
   ChevronDown,
   Menu,
   X,
   ShieldCheck,
-  Users,
   GraduationCap,
   UserCheck,
-  User,
-  Bot,
-  CloudDownload
+  User
 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import NotificationBell from './NotificationBell';
+import AdminLayoutContext from '../context/adminLayoutContext';
 import getFullMediaUrl from '../utils/mediaUtils';
 
 const Navbar = () => {
   const { user, isAuthenticated, logout } = useAuth();
+  const insideAdminLayout = useContext(AdminLayoutContext);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -120,6 +117,9 @@ const Navbar = () => {
   };
 
   const isTeacherOrAdmin = user && ['Admin', 'Teacher'].includes(user.role);
+
+  // Trong trang làm việc đã có sidebar + thanh trên cùng riêng
+  if (insideAdminLayout) return null;
 
   return (
     <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40 shadow-xs">
@@ -315,14 +315,9 @@ const Navbar = () => {
                       </div>
                     </Link>
 
-                    {/* KHỐI CHỨC NĂNG CHỈNH SỬA / QUẢN LÝ DÀNH CHO GIÁO VIÊN & ADMIN */}
+                    {/* Admin / Giáo viên: mọi chức năng quản lý nằm ở trang làm việc (sidebar) */}
                     {isTeacherOrAdmin && (
                       <div className="py-2 border-b border-slate-100">
-                        <div className="px-4 py-1 text-[11px] font-bold text-indigo-600 uppercase tracking-wider flex items-center justify-between">
-                          <span>{user?.role === 'Admin' ? 'Quản trị' : 'Giảng dạy'}</span>
-                        </div>
-
-                        {/* Dashboard Quản Trị */}
                         <Link
                           to="/admin"
                           onClick={() => setIsAvatarMenuOpen(false)}
@@ -332,130 +327,10 @@ const Navbar = () => {
                             <LayoutDashboard className="w-4 h-4" />
                           </div>
                           <div>
-                            <span className="font-semibold block leading-tight">{user?.role === 'Admin' ? 'Trang Quản trị' : 'Trang Giảng dạy'}</span>
-                            <span className="text-[11px] text-slate-400">Tổng quan &amp; thống kê</span>
-                          </div>
-                        </Link>
-
-                        {/* Quản lý Khóa học */}
-                        <Link
-                          to="/admin/courses"
-                          onClick={() => setIsAvatarMenuOpen(false)}
-                          className="flex items-center px-4 py-2 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-600 transition group"
-                        >
-                          <div className="p-1.5 bg-blue-100/70 text-blue-600 rounded-lg mr-3 group-hover:bg-blue-600 group-hover:text-white transition">
-                            <BookOpen className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <span className="font-medium block leading-tight">QL Khóa học</span>
-                            <span className="text-[11px] text-slate-400">Khóa học, bài giảng &amp; video</span>
-                          </div>
-                        </Link>
-
-                        {/* Quản lý Từ vựng */}
-                        <Link
-                          to="/admin/vocabularies"
-                          onClick={() => setIsAvatarMenuOpen(false)}
-                          className="flex items-center px-4 py-2 text-sm text-slate-700 hover:bg-amber-50 hover:text-amber-600 transition group"
-                        >
-                          <div className="p-1.5 bg-amber-100/70 text-amber-600 rounded-lg mr-3 group-hover:bg-amber-600 group-hover:text-white transition">
-                            <BookMarked className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <span className="font-medium block leading-tight">QL Từ vựng</span>
-                            <span className="text-[11px] text-slate-400">Kho từ vựng, âm thanh, flashcard</span>
-                          </div>
-                        </Link>
-
-                        {/* Quản lý Đề thi */}
-                        <Link
-                          to="/admin/exams"
-                          onClick={() => setIsAvatarMenuOpen(false)}
-                          className="flex items-center px-4 py-2 text-sm text-slate-700 hover:bg-purple-50 hover:text-purple-600 transition group"
-                        >
-                          <div className="p-1.5 bg-purple-100/70 text-purple-600 rounded-lg mr-3 group-hover:bg-purple-600 group-hover:text-white transition">
-                            <FileQuestion className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <span className="font-medium block leading-tight">QL Đề thi</span>
-                            <span className="text-[11px] text-slate-400">Đề thi thử TOEIC &amp; tạo câu hỏi</span>
-                          </div>
-                        </Link>
-
-                        {/* Quản lý Chấm điểm */}
-                        <Link
-                          to="/admin/grades"
-                          onClick={() => setIsAvatarMenuOpen(false)}
-                          className="flex items-center px-4 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-600 transition group"
-                        >
-                          <div className="p-1.5 bg-emerald-100/70 text-emerald-600 rounded-lg mr-3 group-hover:bg-emerald-600 group-hover:text-white transition">
-                            <Award className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <span className="font-medium block leading-tight">QL Chấm điểm</span>
-                            <span className="text-[11px] text-slate-400">Chấm bài Writing &amp; Speaking</span>
-                          </div>
-                        </Link>
-
-                        {/* Quản lý Thông báo */}
-                        <Link
-                          to="/admin/notifications"
-                          onClick={() => setIsAvatarMenuOpen(false)}
-                          className="flex items-center px-4 py-2 text-sm text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition group"
-                        >
-                          <div className="p-1.5 bg-rose-100/70 text-rose-600 rounded-lg mr-3 group-hover:bg-rose-600 group-hover:text-white transition">
-                            <Bell className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <span className="font-medium block leading-tight">QL Thông báo</span>
-                            <span className="text-[11px] text-slate-400">Gửi thông báo &amp; lịch nhắc học</span>
-                          </div>
-                        </Link>
-
-                        {/* Quản lý tài khoản – chỉ Admin */}
-                        {user?.role === 'Admin' && (
-                          <Link
-                            to="/admin/users"
-                            onClick={() => setIsAvatarMenuOpen(false)}
-                            className="flex items-center px-4 py-2 text-sm text-slate-700 hover:bg-violet-50 hover:text-violet-600 transition group"
-                          >
-                            <div className="p-1.5 bg-violet-100/70 text-violet-600 rounded-lg mr-3 group-hover:bg-violet-600 group-hover:text-white transition">
-                              <Users className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <span className="font-medium block leading-tight">Quản lý tài khoản</span>
-                              <span className="text-[11px] text-slate-400">Phân quyền, khóa / mở khóa</span>
-                            </div>
-                          </Link>
-                        )}
-
-                        {/* Sinh & Duyệt Câu hỏi AI */}
-                        <Link
-                          to="/admin/ai-questions"
-                          onClick={() => setIsAvatarMenuOpen(false)}
-                          className="flex items-center px-4 py-2 text-sm text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition group"
-                        >
-                          <div className="p-1.5 bg-indigo-100/70 text-indigo-600 rounded-lg mr-3 group-hover:bg-indigo-600 group-hover:text-white transition">
-                            <Bot className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <span className="font-medium block leading-tight">Câu hỏi AI</span>
-                            <span className="text-[11px] text-slate-400">Sinh &amp; duyệt câu hỏi luyện tập</span>
-                          </div>
-                        </Link>
-
-                        {/* Đồng bộ Đề thi Tự động */}
-                        <Link
-                          to="/admin/exam-sync"
-                          onClick={() => setIsAvatarMenuOpen(false)}
-                          className="flex items-center px-4 py-2 text-sm text-slate-700 hover:bg-sky-50 hover:text-sky-600 transition group"
-                        >
-                          <div className="p-1.5 bg-sky-100/70 text-sky-600 rounded-lg mr-3 group-hover:bg-sky-600 group-hover:text-white transition">
-                            <CloudDownload className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <span className="font-medium block leading-tight">Đồng bộ Đề thi</span>
-                            <span className="text-[11px] text-slate-400">Nhập đề &amp; lịch sử đồng bộ</span>
+                            <span className="font-semibold block leading-tight">Vào trang làm việc</span>
+                            <span className="text-[11px] text-slate-400">
+                              {user?.role === 'Admin' ? 'Quản trị hệ thống' : 'Giảng dạy & chấm bài'}
+                            </span>
                           </div>
                         </Link>
                       </div>
@@ -631,82 +506,13 @@ const Navbar = () => {
 
               {isTeacherOrAdmin && (
                 <div className="border-t border-slate-100 my-2 pt-2">
-                  <p className="px-3 text-xs font-bold text-indigo-600 uppercase tracking-wider mb-1">
-                    {user?.role === 'Admin' ? 'Quản trị' : 'Giảng dạy'}
-                  </p>
                   <Link
                     to="/admin"
                     onClick={() => setIsMobileMenuOpen(false)}
                     className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-indigo-600 bg-indigo-50 font-semibold"
                   >
                     <LayoutDashboard className="w-4 h-4" />
-                    <span>{user?.role === 'Admin' ? 'Trang Quản trị' : 'Trang Giảng dạy'}</span>
-                  </Link>
-                  <Link
-                    to="/admin/courses"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
-                  >
-                    <BookOpen className="w-4 h-4" />
-                    <span>QL Khóa học</span>
-                  </Link>
-                  <Link
-                    to="/admin/vocabularies"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
-                  >
-                    <BookMarked className="w-4 h-4" />
-                    <span>QL Từ vựng</span>
-                  </Link>
-                  <Link
-                    to="/admin/exams"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
-                  >
-                    <FileQuestion className="w-4 h-4" />
-                    <span>QL Đề thi</span>
-                  </Link>
-                  <Link
-                    to="/admin/grades"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
-                  >
-                    <Award className="w-4 h-4 text-emerald-600" />
-                    <span>QL Chấm điểm</span>
-                  </Link>
-                  <Link
-                    to="/admin/notifications"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
-                  >
-                    <Bell className="w-4 h-4 text-rose-600" />
-                    <span>QL Thông báo</span>
-                  </Link>
-                  {user?.role === 'Admin' && (
-                    <Link
-                      to="/admin/users"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
-                    >
-                      <Users className="w-4 h-4 text-violet-600" />
-                      <span>Quản lý tài khoản</span>
-                    </Link>
-                  )}
-                  <Link
-                    to="/admin/ai-questions"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
-                  >
-                    <Bot className="w-4 h-4 text-indigo-600" />
-                    <span>Câu hỏi AI</span>
-                  </Link>
-                  <Link
-                    to="/admin/exam-sync"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="px-3 py-2 rounded-lg text-sm flex items-center space-x-2 text-slate-700 hover:bg-slate-50"
-                  >
-                    <CloudDownload className="w-4 h-4 text-sky-600" />
-                    <span>Đồng bộ Đề thi</span>
+                    <span>Vào trang làm việc</span>
                   </Link>
                 </div>
               )}

@@ -19,6 +19,7 @@ Nền tảng học tiếng Anh trực tuyến: khóa học theo lộ trình CEFR
 - [Cơ sở dữ liệu & migration](#cơ-sở-dữ-liệu--migration)
 - [Đăng nhập bằng Google](#đăng-nhập-bằng-google)
 - [Nhập đề TOEIC từ study4](#nhập-đề-toeic-từ-study4)
+- [Trang làm việc (Admin & Giáo viên)](#trang-làm-việc-admin--giáo-viên)
 - [Quản lý tài khoản (Admin)](#quản-lý-tài-khoản-admin)
 - [AI sinh câu hỏi (Ollama)](#ai-sinh-câu-hỏi-ollama)
 - [Kiểm thử](#kiểm-thử)
@@ -194,7 +195,7 @@ Cách hoạt động:
 Dùng cho mục đích học tập (xem `docs/plans/exam-crawler-study4.md`).
 
 1. Làm một đề trên study4 rồi nộp bài. Mở trang **"Đáp án chi tiết"** và lưu bằng Ctrl+S. Có thể lưu thêm trang **"Kết quả thi"** để lấy bảng đáp án và nhãn dạng câu.
-2. Đăng nhập tài khoản Admin/Teacher, mở menu ảnh đại diện → **Đồng bộ Đề thi** (`/admin/exam-sync`) và upload file.
+2. Đăng nhập tài khoản Admin, vào **trang làm việc** → **Đồng bộ đề thi** (`/admin/exam-sync`) và upload file.
 3. Hệ thống phân tích đủ 7 Part và tạo **đề nháp**. Mọi câu đều được kiểm tra; đề phải có ít nhất 90% câu hợp lệ mới được nhập.
 4. Bấm **Xem trước** để kiểm tra đề, rồi **Xuất bản** cho học viên làm.
 
@@ -222,9 +223,13 @@ npm run exam:sync -- path/to/feed.json                     # nhập file ExamFee
 npm run exam:sync -- --study4 details.html [result.html]   # nhập HTML study4
 ```
 
+## Trang làm việc (Admin & Giáo viên)
+
+Menu ảnh đại diện → **Vào trang làm việc** (`/admin`): sidebar bên trái chứa mọi chức năng quản lý, trang Tổng quan có 4 thẻ số liệu thật và danh sách việc cần xử lý. Giáo viên chỉ thấy phần giảng dạy (khóa học, từ vựng, đề thi, chấm bài, câu hỏi AI, thông báo); Tài khoản và Đồng bộ đề thi chỉ dành cho Admin (cả route và API).
+
 ## Quản lý tài khoản (Admin)
 
-Menu ảnh đại diện → **Quản lý tài khoản** (`/admin/users`): tìm kiếm, lọc theo vai trò và trạng thái, xem chi tiết, đổi vai trò, khóa / mở khóa.
+Trang làm việc → **Tài khoản** (`/admin/users`): tìm kiếm, lọc theo vai trò và trạng thái, xem chi tiết, đổi vai trò, khóa / mở khóa.
 
 - Khóa hoặc đổi vai trò có hiệu lực ngay: mỗi request đều đọc lại trạng thái tài khoản từ DB (cache 15 giây trên mỗi server, xóa ngay khi Admin thao tác). Người bị khóa bị đăng xuất ở request kế tiếp.
 - Admin không tự khóa hay tự đổi vai trò của chính mình, và hệ thống không cho khóa / hạ quyền Admin đang hoạt động cuối cùng.
@@ -315,8 +320,9 @@ Tiền tố `/api`. Các route cần đăng nhập dùng header `Authorization: 
 | Đề thi | `GET /exams`, `POST /exams/:id/start`, `POST /exams/attempts/:id/submit`, `GET /exams/attempts/:id/review` |
 | Bài nộp & chấm điểm | `/submissions`, `/grades` |
 | Câu hỏi AI | `/ai-questions` (sinh, duyệt, loại) – Admin/Teacher |
+| Trang làm việc | `GET /admin/dashboard` (4 thẻ số liệu + việc cần xử lý, theo vai trò) – Admin/Teacher |
 | Quản lý tài khoản | `GET /admin/users`, `GET /admin/users/:id`, `PATCH /admin/users/:id/role`, `PATCH /admin/users/:id/status` – Admin |
-| Đồng bộ đề thi | `POST /exam-sync/upload`, `POST /exam-sync/import`, `GET /exam-sync/exams`, `GET /exam-sync/schedule`, `POST /exam-sync/exams/:id/publish`, … – Admin/Teacher; `POST /exam-sync/webhook` – khóa bí mật |
+| Đồng bộ đề thi | `POST /exam-sync/upload`, `POST /exam-sync/import`, `GET /exam-sync/exams`, `GET /exam-sync/schedule`, `POST /exam-sync/exams/:id/publish`, … – Admin; `POST /exam-sync/webhook` – khóa bí mật |
 | Thông báo | `/notifications` |
 
 Chi tiết thiết kế phần nhập đề: [`docs/plans/exam-crawler-study4.md`](docs/plans/exam-crawler-study4.md).

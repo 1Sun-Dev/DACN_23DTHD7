@@ -1,4 +1,6 @@
+import { useContext } from 'react';
 import { Link } from 'react-router-dom';
+import AdminLayoutContext from '../context/adminLayoutContext';
 import {
   BookOpen,
   ShieldCheck,
@@ -7,6 +9,8 @@ import {
 } from 'lucide-react';
 
 const Footer = () => {
+  // Trang làm việc (sidebar) không dùng footer của trang học
+  if (useContext(AdminLayoutContext)) return null;
   return (
     <footer className="bg-slate-900 text-slate-300 border-t border-slate-800 mt-auto">
       {/* Top Banner: Lợi thế nền tảng */}

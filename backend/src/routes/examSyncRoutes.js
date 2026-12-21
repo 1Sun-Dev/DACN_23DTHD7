@@ -7,8 +7,8 @@ const { uploadStudy4Html } = require('../middlewares/uploadMiddleware');
 // Nguồn đề gọi khi có cập nhật – xác thực bằng khóa bí mật, không dùng tài khoản người dùng
 router.post('/webhook', examSyncController.webhook);
 
-// Toàn bộ chức năng đồng bộ đề thi còn lại dành cho Admin & Teacher
-router.use(verifyToken, authorizeRoles('Admin', 'Teacher'));
+// Đồng bộ đề thi do Quản trị viên phụ trách (Giáo viên chỉ làm phần giảng dạy)
+router.use(verifyToken, authorizeRoles('Admin'));
 
 // Chặn id không phải số nguyên dương trước khi vào controller
 router.param('id', (req, res, next, id) => {

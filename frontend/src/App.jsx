@@ -30,6 +30,7 @@ import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import AiQuestionManager from './pages/admin/AiQuestionManager';
 import ExamSyncManager from './pages/admin/ExamSyncManager';
 import ManageUsersPage from './pages/admin/ManageUsersPage';
+import AdminLayout from './components/admin/AdminLayout';
 import SyncedExamPreviewPage from './pages/admin/SyncedExamPreviewPage';
 import ProfilePage from './pages/ProfilePage';
 
@@ -108,7 +109,7 @@ function App() {
             path="/admin"
             element={
               <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
-                <AdminDashboardPage />
+                <AdminLayout><AdminDashboardPage /></AdminLayout>
               </ProtectedRoute>
             }
           />
@@ -118,7 +119,7 @@ function App() {
             path="/admin/courses"
             element={
               <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
-                <ManageCoursesPage />
+                <AdminLayout><ManageCoursesPage /></AdminLayout>
               </ProtectedRoute>
             }
           />
@@ -127,7 +128,7 @@ function App() {
             path="/admin/courses/:courseId/lessons"
             element={
               <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
-                <ManageLessonsPage />
+                <AdminLayout><ManageLessonsPage /></AdminLayout>
               </ProtectedRoute>
             }
           />
@@ -154,7 +155,7 @@ function App() {
             path="/admin/vocabularies"
             element={
               <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
-                <ManageVocabPage />
+                <AdminLayout><ManageVocabPage /></AdminLayout>
               </ProtectedRoute>
             }
           />
@@ -181,7 +182,7 @@ function App() {
             path="/admin/exams"
             element={
               <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
-                <ManageExamsPage />
+                <AdminLayout><ManageExamsPage /></AdminLayout>
               </ProtectedRoute>
             }
           />
@@ -190,7 +191,7 @@ function App() {
             path="/admin/users"
             element={
               <ProtectedRoute allowedRoles={['Admin']}>
-                <ManageUsersPage />
+                <AdminLayout><ManageUsersPage /></AdminLayout>
               </ProtectedRoute>
             }
           />
@@ -199,7 +200,7 @@ function App() {
             path="/admin/ai-questions"
             element={
               <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
-                <AiQuestionManager />
+                <AdminLayout><AiQuestionManager /></AdminLayout>
               </ProtectedRoute>
             }
           />
@@ -207,8 +208,8 @@ function App() {
           <Route
             path="/admin/exam-sync"
             element={
-              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
-                <ExamSyncManager />
+              <ProtectedRoute allowedRoles={['Admin']}>
+                <AdminLayout><ExamSyncManager /></AdminLayout>
               </ProtectedRoute>
             }
           />
@@ -216,8 +217,8 @@ function App() {
           <Route
             path="/admin/exam-sync/exams/:id"
             element={
-              <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
-                <SyncedExamPreviewPage />
+              <ProtectedRoute allowedRoles={['Admin']}>
+                <AdminLayout><SyncedExamPreviewPage /></AdminLayout>
               </ProtectedRoute>
             }
           />
@@ -253,7 +254,7 @@ function App() {
             path="/admin/grades"
             element={
               <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
-                <GradingWorkspacePage />
+                <AdminLayout><GradingWorkspacePage /></AdminLayout>
               </ProtectedRoute>
             }
           />
@@ -271,7 +272,7 @@ function App() {
             path="/admin/notifications"
             element={
               <ProtectedRoute allowedRoles={['Admin', 'Teacher']}>
-                <ManageNotificationsPage />
+                <AdminLayout><ManageNotificationsPage /></AdminLayout>
               </ProtectedRoute>
             }
           />

@@ -85,8 +85,11 @@ const feed = (suffix, answer131 = 'A') => ({
 
 const run = async () => {
   await cleanup();
+  // Đồng bộ đề do Admin phụ trách; Giáo viên chỉ dùng để kiểm tra bị chặn
+  const adminId = await ensureUser('admin_examsync_test', 'Admin');
   const teacherId = await ensureUser('teacher_examsync_test', 'Teacher');
   const learnerId = await ensureUser('learner_examsync_test', 'Learner');
+  const adminToken = jwt.sign({ userId: adminId, role: 'Admin' }, secret);
   const teacherToken = jwt.sign({ userId: teacherId, role: 'Teacher' }, secret);
   const learnerToken = jwt.sign({ userId: learnerId, role: 'Learner' }, secret);
 
@@ -94,7 +97,7 @@ const run = async () => {
   const base = `http://127.0.0.1:${server.address().port}/api/exam-sync`;
   process.env.EXAM_SOURCE_URL = `http://127.0.0.1:${server.address().port}/api/mock-remote/exams`;
 
-  const call = async (method, path, body, token = teacherToken) => {
+  const call = async (method, path, body, token = adminToken) => {
     const res = await fetch(`${base}${path}`, {
       method,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -103,7 +106,7 @@ const run = async () => {
     return { status: res.status, body: await res.json() };
   };
 
-  const upload = async (files, token = teacherToken) => {
+  const upload = async (files, token = adminToken) => {
     const form = new FormData();
     for (const [field, name, content, type] of files) {
       form.append(field, new Blob([content], { type: type || 'text/html' }), name);
@@ -122,8 +125,9 @@ const run = async () => {
   const test = (name, fn) => tests.push([name, fn]);
   let examId;
 
-  test('Learner bị chặn (403)', async () => {
+  test('Learner và Giáo viên bị chặn (403)', async () => {
     assert.strictEqual((await call('GET', '/logs', null, learnerToken)).status, 403);
+    assert.strictEqual((await call('GET', '/logs', null, teacherToken)).status, 403);
   });
 
   test('import đề mới -> DOWNLOADED, lưu nháp đúng cấu trúc', async () => {
