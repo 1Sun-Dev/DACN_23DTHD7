@@ -339,7 +339,8 @@ Render gói free **xóa sạch ổ đĩa mỗi lần deploy hoặc khởi độn
 
 1. Tạo tài khoản miễn phí tại cloudinary.com → **Dashboard** → copy **API environment variable** (`cloudinary://...`).
 2. Render → service backend → **Environment** → thêm `CLOUDINARY_URL` = giá trị trên → lưu (Render tự deploy lại).
-3. Nếu bài giảng có tài liệu PDF: Cloudinary → **Settings → Security** → bật **Allow delivery of PDF and ZIP files** (tài khoản mới mặc định chặn tải PDF).
+3. Kiểm tra cấu hình ở máy (đặt `CLOUDINARY_URL` trong `backend/.env`, file này không lên git): `cd backend && npm run cloudinary:check`. Lệnh tải 1 ảnh thử rồi xóa, và in nguyên văn lỗi của Cloudinary nếu bị từ chối.
+4. Nếu bài giảng có tài liệu PDF: Cloudinary → **Settings → Security** → bật **Allow delivery of PDF and ZIP files** (tài khoản mới mặc định chặn tải PDF).
 
 Từ đó mọi file mới (ảnh khóa học, avatar, video/audio/tài liệu bài giảng, ảnh/audio từ vựng, bài nói, ảnh thảo luận) được đẩy lên Cloudinary và DB lưu URL `https://res.cloudinary.com/...`; sửa/xóa sẽ xóa luôn file cũ trên Cloudinary. File đã mất trước đó cần tải lên lại. Chạy local không đặt biến này thì vẫn lưu vào `backend/uploads` như cũ.
 

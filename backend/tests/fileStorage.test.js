@@ -25,11 +25,17 @@ const runMw = (req) =>
 const uploads = [];
 const destroyed = [];
 let failUpload = false;
-cloudinary.uploader.upload = async (filePath, opts) => {
-  if (failUpload) throw new Error('boom');
-  uploads.push(opts);
-  const ext = opts.resource_type === 'raw' ? '' : path.extname(filePath);
-  return { secure_url: `https://res.cloudinary.com/demo/${opts.resource_type}/upload/v1/${opts.folder}/${opts.public_id}${ext}` };
+global.fetch = async (url, { body }) => {
+  if (failUpload) {
+    return new Response('<html><body>403 Forbidden</body></html>', { status: 403 });
+  }
+  const resourceType = url.split('/').slice(-2)[0];
+  const folder = body.get('folder');
+  const publicId = body.get('public_id');
+  assert.ok(body.get('signature') && body.get('api_key') === 'key', 'yêu cầu phải có chữ ký');
+  uploads.push({ resource_type: resourceType, folder, public_id: publicId });
+  const ext = resourceType === 'raw' ? '' : path.extname(body.get('file').name);
+  return Response.json({ secure_url: `https://res.cloudinary.com/demo/${resourceType}/upload/v1/${folder}/${publicId}${ext}` });
 };
 cloudinary.uploader.destroy = async (publicId, opts) => {
   destroyed.push([publicId, opts.resource_type]);
@@ -76,6 +82,7 @@ const tests = [
     const err = await runMw({ file });
     failUpload = false;
     assert.strictEqual(err.statusCode, 502);
+    assert.match(err.message, /HTTP 403\): 403 Forbidden/); // nội dung lỗi thật của Cloudinary được giữ lại
     assert.ok(!fs.existsSync(file.path));
   }],
   ['xóa file theo URL: Cloudinary gọi destroy, ảnh ngoài thì bỏ qua', async () => {

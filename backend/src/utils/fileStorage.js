@@ -25,8 +25,14 @@ const isCloudEnabled = () =>
 const ensureConfigured = () => {
   if (configured) return;
   if (process.env.CLOUDINARY_URL) {
-    // SDK tự đọc CLOUDINARY_URL từ biến môi trường
-    cloudinary.config({ secure: true });
+    // cloudinary://<api_key>:<api_secret>@<cloud_name>
+    const u = new URL(process.env.CLOUDINARY_URL.trim().replace(/^CLOUDINARY_URL=/, ''));
+    cloudinary.config({
+      cloud_name: u.hostname,
+      api_key: decodeURIComponent(u.username),
+      api_secret: decodeURIComponent(u.password),
+      secure: true
+    });
   } else {
     cloudinary.config({
       cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -109,17 +115,53 @@ const removeStoredFile = async (url) => {
   }
 };
 
+/**
+ * Upload có ký tới Cloudinary bằng fetch (không qua SDK uploader: SDK giấu nội dung lỗi khi gặp 403,
+ * chỉ báo "unexpected status code"). Trả về JSON của Cloudinary, lỗi thì ném kèm thông báo thật.
+ */
+const signedUpload = async (filePath, { folder, publicId, resourceType }) => {
+  ensureConfigured();
+  const { cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret } = cloudinary.config();
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new Error('CLOUDINARY_URL thiếu cloud name, API key hoặc API secret');
+  }
+
+  const params = { folder, public_id: publicId, overwrite: 'false', timestamp: Math.floor(Date.now() / 1000) };
+  const form = new FormData();
+  Object.entries(params).forEach(([k, v]) => form.append(k, String(v)));
+  form.append('api_key', apiKey);
+  form.append('signature', cloudinary.utils.api_sign_request(params, apiSecret));
+  form.append('file', new Blob([await fs.promises.readFile(filePath)]), path.basename(filePath));
+
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`, {
+    method: 'POST',
+    body: form
+  });
+  const text = await res.text();
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = null;
+  }
+  if (!res.ok || !body || body.error) {
+    const reason = body?.error?.message || text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const err = new Error(`Cloudinary từ chối (HTTP ${res.status}): ${reason || 'không có nội dung'}`);
+    err.httpStatus = res.status;
+    throw err;
+  }
+  return body;
+};
+
 /** Đẩy 1 file multer lên Cloudinary, gắn file.url, xóa file tạm */
 const uploadToCloud = async (file) => {
-  ensureConfigured();
   const resourceType = resourceTypeOf(file);
   const base = path.parse(file.filename).name;
-  const result = await cloudinary.uploader.upload(file.path, {
+  const result = await signedUpload(file.path, {
     folder: `${rootFolder()}/${folderOf(file)}`,
     // raw (pdf, docx...) phải giữ đuôi trong public_id để tải về đúng định dạng
-    public_id: resourceType === 'raw' ? `${base}${path.extname(file.filename)}` : base,
-    resource_type: resourceType,
-    overwrite: false
+    publicId: resourceType === 'raw' ? `${base}${path.extname(file.filename)}` : base,
+    resourceType
   });
   file.url = result.secure_url;
   file.storedInCloud = true;
@@ -145,7 +187,8 @@ const persistUploads = async (req, res, next) => {
   } catch (err) {
     // Lỗi giữa chừng: dọn cả file tạm lẫn file đã lên mây
     await Promise.all(files.map((f) => (f.url ? removeStoredFile(f.url) : removeLocal(f.path))));
-    const error = new Error(`Không lưu được file lên kho lưu trữ: ${err.message || 'lỗi không xác định'}`);
+    console.error('[fileStorage] Upload Cloudinary lỗi:', err.message);
+    const error = new Error(`Không lưu được file lên kho lưu trữ. ${err.message || 'Lỗi không xác định'}`);
     error.statusCode = 502;
     return next(error);
   }
@@ -163,6 +206,7 @@ const withPersist = (multerInstance) => ({
 });
 
 module.exports = {
+  signedUpload,
   isCloudEnabled,
   storedFileUrl,
   removeStoredFile,
