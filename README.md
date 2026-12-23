@@ -274,6 +274,20 @@ ollama create english-qg -f Modelfile
 
 Giáo viên vào `/admin/ai-questions` để sinh câu hỏi. Câu hỏi sinh ra ở trạng thái **chờ duyệt** và chỉ được dùng trong đề sau khi được duyệt.
 
+### Dùng AI trên web đã deploy (Render → Ollama ở máy bạn)
+
+Backend trên Render không gọi được `localhost:11434` của máy bạn, và Render free (512 MB RAM) không chạy nổi model 3B. Cách làm: mở tunnel **có mật khẩu** từ máy chạy Ollama, rồi trỏ Render vào đó. AI chỉ dùng được khi máy bạn đang bật Ollama và tunnel.
+
+1. Cài [ngrok](https://ngrok.com/download), đăng ký tài khoản free, chạy `ngrok config add-authtoken <token>` (token ở dashboard ngrok). Ở mục **Domains**, lấy 1 domain tĩnh miễn phí (vd `ten-cua-ban.ngrok-free.app`) để địa chỉ không đổi mỗi lần chạy.
+2. Mỗi lần muốn dùng AI trên web, chạy (giữ cửa sổ mở):
+   ```bash
+   ngrok http 11434 --url https://ten-cua-ban.ngrok-free.app \
+     --host-header="localhost:11434" --basic-auth "vibeai:<mật khẩu ≥ 8 ký tự>"
+   ```
+   `--host-header` bắt buộc (Ollama từ chối Host lạ), `--basic-auth` để người ngoài không dùng được Ollama của bạn.
+3. Render → backend → **Environment**: `OLLAMA_BASE_URL=https://vibeai:<mật khẩu>@ten-cua-ban.ngrok-free.app` (mật khẩu có ký tự đặc biệt như `@ : / #` thì mã hóa URL, vd `@` → `%40`). Lưu, Render deploy lại.
+4. Trang **Câu hỏi AI** → **Kiểm tra lại**: hiện trạng thái online và model đã nạp. Mật khẩu không bao giờ hiện trên giao diện hay log.
+
 ### Huấn luyện lại model trên Kaggle (web ↔ AI)
 
 Admin vào `/admin/ai-questions` → **Huấn luyện AI (Kaggle)**:

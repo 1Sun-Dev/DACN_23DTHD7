@@ -2,8 +2,40 @@ const axios = require('axios');
 const aiQuestionModel = require('../models/aiQuestionModel');
 const { validateAiQuestion } = require('../utils/aiQuestionValidator');
 
-const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'english-qg';
+
+/**
+ * OLLAMA_BASE_URL có thể kèm tài khoản Basic Auth, vd https://user:pass@abc.ngrok-free.app
+ * (web deploy trên Render gọi Ollama ở máy cá nhân qua tunnel có mật khẩu).
+ * Mật khẩu chỉ dùng để gọi Ollama, không bao giờ trả về giao diện hay ghi vào log.
+ */
+const parseOllamaUrl = (raw) => {
+  try {
+    const u = new URL(raw);
+    const auth = u.username
+      ? { username: decodeURIComponent(u.username), password: decodeURIComponent(u.password) }
+      : undefined;
+    u.username = '';
+    u.password = '';
+    return { baseUrl: u.toString().replace(/\/+$/, ''), auth };
+  } catch {
+    return { baseUrl: raw, auth: undefined };
+  }
+};
+
+const { baseUrl: OLLAMA_BASE_URL, auth: OLLAMA_AUTH } = parseOllamaUrl(
+  (process.env.OLLAMA_BASE_URL || 'http://localhost:11434').trim()
+);
+
+const ollamaHttp = axios.create({
+  baseURL: OLLAMA_BASE_URL,
+  auth: OLLAMA_AUTH,
+  headers: {
+    // ngrok bản free chèn trang cảnh báo trước request; header này bỏ qua trang đó
+    'ngrok-skip-browser-warning': '1',
+    ...(process.env.OLLAMA_API_KEY && !OLLAMA_AUTH ? { Authorization: `Bearer ${process.env.OLLAMA_API_KEY}` } : {})
+  }
+});
 const MAX_RETRY_ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 90000;
 // Tổng ngân sách thời gian cho 1 request /generate; phải nhỏ hơn timeout phía frontend (180s)
@@ -30,7 +62,7 @@ const aiQuestionService = {
    */
   async checkOllamaHealth() {
     try {
-      const response = await axios.get(`${OLLAMA_BASE_URL}/api/tags`, { timeout: 5000 });
+      const response = await ollamaHttp.get('/api/tags', { timeout: 10000 });
       const models = Array.isArray(response.data?.models) ? response.data.models : [];
       const modelNames = models.map((m) => m.name).filter(Boolean);
       const modelLoaded = modelNames.some(
@@ -51,7 +83,7 @@ const aiQuestionService = {
         targetModel: OLLAMA_MODEL,
         modelLoaded: false,
         availableModels: [],
-        error: err.message
+        error: err.response?.status === 401 ? 'Sai tài khoản/mật khẩu tunnel trong OLLAMA_BASE_URL' : err.message
       };
     }
   },
@@ -71,8 +103,8 @@ const aiQuestionService = {
       }
 
       try {
-        const response = await axios.post(
-          `${OLLAMA_BASE_URL}/api/generate`,
+        const response = await ollamaHttp.post(
+          '/api/generate',
           {
             model: OLLAMA_MODEL,
             prompt,
