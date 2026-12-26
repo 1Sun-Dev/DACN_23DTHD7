@@ -25,6 +25,14 @@ router.post('/upload', uploadStudy4Html, examSyncController.uploadStudy4); // HT
 
 // Lịch sử + trạng thái đồng bộ tự động
 router.get('/logs', examSyncController.getLogs);
+
+// Study4 Worker: tự động lấy đề (docs/plans/study4-auto-sync-api.md)
+router.get('/crawler/health', examSyncController.crawlerHealth);
+router.get('/crawler/catalog', examSyncController.crawlerCatalog);
+router.get('/crawler/jobs', examSyncController.crawlerListJobs);
+router.post('/crawler/jobs', examSyncController.crawlerStartJob);
+router.get('/crawler/jobs/:id', examSyncController.crawlerGetJob);
+router.post('/crawler/jobs/:id/cancel', examSyncController.crawlerCancelJob);
 router.get('/schedule', examSyncController.getSchedule);
 
 // Quản lý đề đồng bộ (nháp / xuất bản / thay đổi nguồn)

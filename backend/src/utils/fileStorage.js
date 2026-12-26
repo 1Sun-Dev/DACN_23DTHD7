@@ -119,7 +119,7 @@ const removeStoredFile = async (url) => {
  * Upload có ký tới Cloudinary bằng fetch (không qua SDK uploader: SDK giấu nội dung lỗi khi gặp 403,
  * chỉ báo "unexpected status code"). Trả về JSON của Cloudinary, lỗi thì ném kèm thông báo thật.
  */
-const signedUpload = async (filePath, { folder, publicId, resourceType }) => {
+const signedUpload = async (source, { folder, publicId, resourceType }) => {
   ensureConfigured();
   const { cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret } = cloudinary.config();
   if (!cloudName || !apiKey || !apiSecret) {
@@ -131,7 +131,12 @@ const signedUpload = async (filePath, { folder, publicId, resourceType }) => {
   Object.entries(params).forEach(([k, v]) => form.append(k, String(v)));
   form.append('api_key', apiKey);
   form.append('signature', cloudinary.utils.api_sign_request(params, apiSecret));
-  form.append('file', new Blob([await fs.promises.readFile(filePath)]), path.basename(filePath));
+  // source: đường dẫn file trên đĩa, hoặc { buffer, filename } (media tải về trong bộ nhớ)
+  if (typeof source === 'string') {
+    form.append('file', new Blob([await fs.promises.readFile(source)]), path.basename(source));
+  } else {
+    form.append('file', new Blob([source.buffer]), source.filename || 'file');
+  }
 
   const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`, {
     method: 'POST',

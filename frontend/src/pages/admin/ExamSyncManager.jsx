@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import examSyncApi from '../../services/examSyncApi';
+import Study4AutoSyncSection from '../../components/admin/Study4AutoSyncSection';
 import { partNumber } from '../../utils/examDisplay';
 
 const STATUS_BADGE = {
@@ -40,11 +41,12 @@ const OUTCOME_TEXT = {
   FAILED: 'Lỗi, không nhập được'
 };
 
-const TRIGGER_TEXT = { upload: 'Upload', feed: 'Feed JSON', cli: 'Dòng lệnh (CLI)' };
+const TRIGGER_TEXT = { upload: 'Upload', feed: 'Feed JSON', cli: 'Dòng lệnh (CLI)', crawler: 'Study4 Worker' };
 
 /** Người chạy: tài khoản bấm nút; lượt không gắn tài khoản là lịch/webhook (feed) hoặc dòng lệnh */
 const runnerLabel = (log) =>
-  log.triggered_by_name || (log.trigger_type === 'feed' ? 'Tự động' : log.trigger_type === 'cli' ? 'Dòng lệnh' : '-');
+  log.triggered_by_name ||
+  (log.trigger_type === 'feed' || log.trigger_type === 'crawler' ? 'Tự động' : log.trigger_type === 'cli' ? 'Dòng lệnh' : '-');
 
 const EXAM_TABS = [
   { key: 'all', label: 'Tất cả' },
@@ -242,7 +244,7 @@ const UploadSection = ({ onImported }) => {
     <section className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
       <div>
         <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-          <Upload className="w-4 h-4 text-blue-600" /> Nhập đề từ HTML study4
+          <Upload className="w-4 h-4 text-blue-600" /> Dự phòng: nhập đề từ HTML study4
         </h2>
         <p className="text-xs text-slate-500 mt-1">
           Làm bài trên study4 rồi nộp. Ở trang kết quả, mở <b>“Xem đáp án chi tiết”</b> và lưu trang bằng Ctrl+S (dạng
@@ -667,7 +669,7 @@ const ExamSyncManager = () => {
             <div>
               <h1 className="text-xl font-bold text-slate-900">Thu thập &amp; Đồng bộ Đề thi</h1>
               <p className="text-sm text-slate-500 mt-0.5">
-                Nhập đề TOEIC đủ 7 Part từ study4, xem trước, xuất bản và theo dõi các lượt nhập.
+                Tự động lấy đề TOEIC đủ 7 Part từ study4, xem trước, xuất bản và theo dõi các lượt nhập.
               </p>
             </div>
           </div>
@@ -693,8 +695,9 @@ const ExamSyncManager = () => {
           </div>
         </section>
 
-        <UploadSection onImported={reloadAll} />
+        <Study4AutoSyncSection onImported={reloadAll} />
         <SyncedExamsSection reloadKey={reloadKey} onChanged={reloadAll} />
+        <UploadSection onImported={reloadAll} />
         <SyncLogsSection reloadKey={reloadKey} />
       </main>
     </div>

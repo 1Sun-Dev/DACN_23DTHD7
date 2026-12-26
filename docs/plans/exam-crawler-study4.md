@@ -1,5 +1,7 @@
 # Kế hoạch: Thu thập & Đồng bộ Đề thi TOEIC tự động (study4.com)
 
+> Giai đoạn C (crawler) được thay bằng [`study4-auto-sync-api.md`](study4-auto-sync-api.md) – Study4 Worker gọi qua API.
+>
 > Trạng thái: **ĐÃ DUYỆT (11/12/2026)** – Giai đoạn A ✅, B ✅ (parser đủ 7 Part), D ✅ (giao diện); chưa migrate DB cloud. Tiếp theo: Giai đoạn C (crawler), rồi lưu media (Cloudinary).
 
 ## 1. Mục tiêu & phạm vi

@@ -32,7 +32,9 @@
     "db:migrate-course-teachers": "node src/scripts/migrateCourseTeachers.js",
     "test:course-access": "node tests/courseAccess.test.js",
     "test:file-storage": "node tests/fileStorage.test.js",
-    "cloudinary:check": "node src/scripts/checkCloudinary.js"
+    "cloudinary:check": "node src/scripts/checkCloudinary.js",
+    "db:migrate-exam-crawler": "node src/scripts/migrateExamCrawler.js",
+    "test:exam-crawler": "node tests/examCrawler.test.js"
   },
   "keywords": [],
   "type": "commonjs",

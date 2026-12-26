@@ -26,6 +26,32 @@ const examSyncApi = {
     });
   },
 
+  // ---- Study4 Worker: tự động lấy đề ----
+  getCrawlerHealth(refresh = false) {
+    return api.get('/exam-sync/crawler/health', { params: refresh ? { refresh: 1 } : {}, timeout: 70000 });
+  },
+
+  getCrawlerCatalog(refresh = false) {
+    return api.get('/exam-sync/crawler/catalog', { params: refresh ? { refresh: 1 } : {}, timeout: 100000 });
+  },
+
+  /** @param {{ examIds?: string[], limit?: number }} body */
+  startCrawlJob(body) {
+    return api.post('/exam-sync/crawler/jobs', body, { timeout: 100000 });
+  },
+
+  listCrawlJobs(limit = 5) {
+    return api.get('/exam-sync/crawler/jobs', { params: { limit } });
+  },
+
+  getCrawlJob(id) {
+    return api.get(`/exam-sync/crawler/jobs/${id}`, { timeout: 130000 });
+  },
+
+  cancelCrawlJob(id) {
+    return api.post(`/exam-sync/crawler/jobs/${id}/cancel`);
+  },
+
   getExamSyncLogs(limit = 20) {
     return api.get('/exam-sync/logs', { params: { limit } });
   },

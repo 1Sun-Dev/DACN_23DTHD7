@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const examSyncService = require('../services/examSyncService');
+const examCrawlService = require('../services/examCrawlService');
 const examSyncScheduler = require('../jobs/examSyncScheduler');
 
 const MIN_WEBHOOK_SECRET_LENGTH = 16;
@@ -40,6 +41,59 @@ const ctxFrom = (req, defaultTrigger) => ({
  * Controller Thu thập & Đồng bộ đề thi (docs/plans/exam-crawler-study4.md mục 7).
  */
 const examSyncController = {
+  // ---- Study4 Worker (tự động lấy đề) ----
+  async crawlerHealth(req, res, next) {
+    try {
+      res.json({ success: true, data: await examCrawlService.getStatus({ refresh: req.query.refresh === '1' }) });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async crawlerCatalog(req, res, next) {
+    try {
+      res.json({ success: true, data: await examCrawlService.getCatalog({ refresh: req.query.refresh === '1' }) });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async crawlerStartJob(req, res, next) {
+    try {
+      const { examIds, limit } = req.body || {};
+      const result = await examCrawlService.startJob({ examIds, limit, triggerType: 'manual', userId: req.user?.userId || null });
+      res.status(result.job ? 201 : 200).json({ success: true, message: result.message, data: result.job });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async crawlerListJobs(req, res, next) {
+    try {
+      res.json({ success: true, data: await examCrawlService.listJobs(req.query.limit) });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async crawlerGetJob(req, res, next) {
+    try {
+      // Mở trang theo dõi thì hỏi worker luôn, không chờ lượt poll kế tiếp
+      await examCrawlService.pollActiveJob().catch(() => {});
+      res.json({ success: true, data: await examCrawlService.getJob(Number(req.params.id)) });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async crawlerCancelJob(req, res, next) {
+    try {
+      res.json({ success: true, message: 'Đã yêu cầu dừng sau đề đang lấy', data: await examCrawlService.cancelJob(Number(req.params.id)) });
+    } catch (err) {
+      next(err);
+    }
+  },
+
   /**
    * POST /api/exam-sync/trigger – tải feed JSON từ EXAM_SOURCE_URL (cấu hình server) và nhập
    */
@@ -67,6 +121,17 @@ const examSyncController = {
       }
       if (!webhookSecretMatches(req.get('x-sync-secret'))) {
         return res.status(401).json({ success: false, message: 'Sai khóa webhook' });
+      }
+      // Study4 Worker (lịch trên máy cá nhân) yêu cầu lấy đề mới
+      if (req.body?.event === 'crawl.request') {
+        const started = await examCrawlService
+          .startJob({ limit: req.body.limit, triggerType: 'webhook' })
+          .catch((err) => ({ job: null, message: err.message, statusCode: err.statusCode }));
+        return res.status(started.statusCode && started.statusCode !== 409 ? started.statusCode : 200).json({
+          success: Boolean(started.job) || !started.statusCode,
+          message: started.message,
+          data: started.job ? { jobId: started.job.id, total: started.job.total } : null
+        });
       }
       const result = await examSyncScheduler.runOnce('webhook');
       if (result.skipped) {

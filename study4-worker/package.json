@@ -1,0 +1,22 @@
+{
+  "name": "study4-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dịch vụ chạy trên máy cá nhân: tự lấy đề TOEIC từ study4 (Playwright) và cung cấp HTTP API cho backend vibeEnglish, kèm chuyển tiếp Ollama",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "login": "node scripts/login.js",
+    "check": "node scripts/check.js",
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "playwright": "^1.66.1"
+  }
+}

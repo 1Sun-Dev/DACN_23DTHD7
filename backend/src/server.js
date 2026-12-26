@@ -6,6 +6,7 @@ dotenv.config();
 const app = require('./app');
 const { testConnection } = require('./config/db');
 const examSyncScheduler = require('./jobs/examSyncScheduler');
+const examCrawlPoller = require('./jobs/examCrawlPoller');
 
 const PORT = process.env.PORT || 5000;
 
@@ -43,6 +44,7 @@ const startServer = async () => {
     console.log(`🚀 [Server] Backend server đang chạy tại: http://localhost:${PORT}`);
     console.log(`🩺 [Health Check] http://localhost:${PORT}/api/health`);
     examSyncScheduler.start();
+    examCrawlPoller.start();
   });
 
   // Xử lý unhandled promise rejections

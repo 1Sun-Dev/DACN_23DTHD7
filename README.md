@@ -167,6 +167,7 @@ Các file trong `database/init/` chạy theo thứ tự tên:
 | `11-google-login.sql` | `users.google_id` |
 | `12-ai-training-runs.sql` | Lịch sử huấn luyện AI |
 | `13-course-teachers.sql` | Giáo viên phụ trách khóa học (`course_teachers`), `vocabularies.created_by` |
+| `14-exam-crawl-jobs.sql` | Lượt lấy đề study4 tự động (`exam_crawl_jobs`, `exam_crawl_items`) – chạy bằng `npm run db:migrate-exam-crawler` |
 
 **Lưu ý quan trọng**
 - Docker chỉ tự chạy các file này **lần đầu** tạo volume `mysql_data`. Khi kéo code mới có migration mới, bạn phải tự chạy file đó cho DB local:
@@ -216,6 +217,16 @@ node src/scripts/scrubStudy4Fixture.js "<đáp-án-chi-tiết>.html" "<kết-qu�
 ```
 
 `.gitignore` chỉ cho phép commit các file đã làm sạch tên `study4-*.html`.
+
+### Tự động lấy đề study4 (Study4 Worker)
+
+Không cần lưu HTML bằng tay: **Study4 Worker** (thư mục [`study4-worker/`](study4-worker/README.md)) chạy trên máy bạn giống Ollama, tự mở đề, nộp bài để mở đáp án rồi trả trang kết quả cho backend. Backend parse, kiểm tra, chép audio/ảnh sang Cloudinary, nhập **đề nháp** và gửi thông báo cho Admin.
+
+- Trang làm việc → **Đồng bộ đề thi** → khối *Tự động lấy đề từ study4*: trạng thái Worker Online/Offline, danh sách đề trên study4 kèm trạng thái trong hệ thống, nút *Lấy 1 / 2 đề mới*, *Lấy đề đã chọn*, theo dõi tiến độ, hủy.
+- **Tự chạy hằng ngày**: lịch nằm trong worker (`CRAWL_DAILY_AT`, mặc định 03:00, tối đa `CRAWL_DAILY_LIMIT` đề). Đến giờ worker gọi webhook backend (`{ "event": "crawl.request" }`), request này đánh thức Render nếu đang ngủ, backend tự chọn đề mới và tạo lượt.
+- Đề luôn vào dạng nháp; Admin xem trước rồi xuất bản. Đề crawl không đưa vào dataset train AI.
+- Một tunnel ngrok cho cả worker và Ollama: `ngrok http 11500 ...`, đặt `STUDY4_WORKER_URL`, `STUDY4_WORKER_TOKEN`, `OLLAMA_BASE_URL=https://vibeai:<token>@<domain>/ollama` trên Render. Chi tiết trong [`study4-worker/README.md`](study4-worker/README.md).
+- Upload HTML ở cuối trang vẫn giữ làm **dự phòng** khi worker tắt hoặc bị chặn.
 
 ### Đồng bộ tự động và bằng dòng lệnh
 
@@ -276,6 +287,8 @@ Giáo viên vào `/admin/ai-questions` để sinh câu hỏi. Câu hỏi sinh ra
 
 ### Dùng AI trên web đã deploy (Render → Ollama ở máy bạn)
 
+> Nếu đã chạy **Study4 Worker**, dùng luôn tunnel của worker (đường `/ollama`), không cần tunnel riêng cho Ollama – xem mục "Tự động lấy đề study4". Cách dưới đây dành cho khi chỉ chạy Ollama.
+
 Backend trên Render không gọi được `localhost:11434` của máy bạn, và Render free (512 MB RAM) không chạy nổi model 3B. Cách làm: mở tunnel **có mật khẩu** từ máy chạy Ollama, rồi trỏ Render vào đó. AI chỉ dùng được khi máy bạn đang bật Ollama và tunnel.
 
 1. Cài [ngrok](https://ngrok.com/download), đăng ký tài khoản free, chạy `ngrok config add-authtoken <token>` (token ở dashboard ngrok). Ở mục **Domains**, lấy 1 domain tĩnh miễn phí (vd `ten-cua-ban.ngrok-free.app`) để địa chỉ không đổi mỗi lần chạy.
@@ -321,6 +334,8 @@ DB_NAME=course_access_test npm run test:course-access   # phân quyền khóa h�
 # Không cần DB
 npm run test:admin-users      # phân quyền, khóa / mở khóa (dữ liệu giả)
 npm run test:file-storage     # lưu file: đĩa / Cloudinary (giả lập, không gọi mạng)
+DB_NAME=exam_crawler_test npm run test:exam-crawler     # lấy đề study4 qua worker giả (tự tạo lại DB này)
+# Study4 Worker: cd study4-worker && npm test
 npm run test:exam-sync-auto   # lịch, webhook, CLI đồng bộ đề (dữ liệu giả)
 npm run test:exam-feed
 npm run test:study4-parser
@@ -376,6 +391,7 @@ Tiền tố `/api`. Các route cần đăng nhập dùng header `Authorization: 
 | Câu hỏi AI | `/ai-questions` (sinh, duyệt, loại) – Admin/Teacher |
 | Trang làm việc | `GET /admin/dashboard` (4 thẻ số liệu + việc cần xử lý, theo vai trò) – Admin/Teacher |
 | Quản lý tài khoản | `GET /admin/users`, `GET /admin/users/:id`, `PATCH /admin/users/:id/role`, `PATCH /admin/users/:id/status` – Admin |
+| Lấy đề study4 tự động | `GET /exam-sync/crawler/health`, `GET /exam-sync/crawler/catalog`, `POST /exam-sync/crawler/jobs` `{ limit }` hoặc `{ examIds }`, `GET /exam-sync/crawler/jobs/:id`, `POST /exam-sync/crawler/jobs/:id/cancel` – Admin |
 | Đồng bộ đề thi | `POST /exam-sync/upload`, `POST /exam-sync/import`, `GET /exam-sync/exams`, `GET /exam-sync/schedule`, `POST /exam-sync/exams/:id/publish`, … – Admin; `POST /exam-sync/webhook` – khóa bí mật |
 | Thông báo | `/notifications` |
 
