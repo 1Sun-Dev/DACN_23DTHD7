@@ -28,6 +28,13 @@ const getContext = async ({ headless = config.headless } = {}) => {
         locale: 'vi-VN',
         viewport: { width: 1366, height: 900 }
       })
+      .then((ctx) => {
+        // Cửa sổ bị đóng (bởi người dùng hoặc trình duyệt lỗi) -> lần sau mở lại trình duyệt mới
+        ctx.on('close', () => {
+          contextPromise = null;
+        });
+        return ctx;
+      })
       .catch((err) => {
         contextPromise = null;
         throw workerError(

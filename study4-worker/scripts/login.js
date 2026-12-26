@@ -17,6 +17,7 @@ const { getContext, closeBrowser } = require('../src/study4Session');
   await page.goto(`${config.study4Base}/login/`);
 
   await new Promise((resolve) => ctx.on('close', resolve));
+  await closeBrowser(); // chắc chắn bỏ trình duyệt cũ trước khi mở lại để kiểm tra
 
   // Kiểm tra lại bằng phiên vừa lưu
   const check = await getContext({ headless: true });
