@@ -53,7 +53,7 @@ const createJobQueue = ({ crawl, delayMs = 5000, maxPerJob = 3, now = () => Date
       item.status = 'running';
       item.startedAt = new Date(now()).toISOString();
       try {
-        const res = await crawl(item.study4Id, { onStage: (stage) => (item.stage = stage) });
+        const res = await crawl(item.study4Id, { onStage: (stage) => (item.stage = stage), testUrl: item.url });
         item.html = { detailsHtml: res.detailsHtml, resultHtml: res.resultHtml };
         item.resultUrl = res.resultUrl;
         item.status = 'done';
@@ -98,7 +98,13 @@ const createJobQueue = ({ crawl, delayMs = 5000, maxPerJob = 3, now = () => Date
       for (const e of exams.slice(0, maxPerJob)) {
         const m = String(e.sourceExamId || '').match(/^study4-(\d+)$/);
         if (!m || items.some((x) => x.sourceExamId === e.sourceExamId)) continue;
-        items.push({ sourceExamId: e.sourceExamId, study4Id: Number(m[1]), title: e.title || null, status: 'queued' });
+        items.push({
+          sourceExamId: e.sourceExamId,
+          study4Id: Number(m[1]),
+          title: e.title || null,
+          url: typeof e.url === 'string' && e.url.startsWith('https://') ? e.url : null,
+          status: 'queued'
+        });
       }
       if (items.length === 0) {
         const err = new Error('Không có mã đề hợp lệ (dạng study4-<số>)');

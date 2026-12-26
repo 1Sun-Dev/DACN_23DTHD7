@@ -26,6 +26,8 @@ const catalog = require('../src/catalog');
   if (examId) {
     console.log(`⏳ Lấy đề study4-${examId}...`);
     const r = await session.crawlExam(examId, { onStage: (s) => console.log(`   • ${s}`) });
+    const audios = (r.detailsHtml.match(/<audio[\s>]/g) || []).length;
+    console.log(`   trang đáp án có ${audios} thẻ audio${audios > 1 ? ' (theo từng nhóm, đúng)' : ' (CHƯA đúng: cần bài luyện tập đủ phần)'}`);
     const dir = path.join(__dirname, '../data');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, `study4-${examId}-details.html`), r.detailsHtml);

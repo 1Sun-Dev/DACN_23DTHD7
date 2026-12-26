@@ -65,6 +65,8 @@ const closeBrowser = async () => {
 /** Không tải ảnh/âm thanh/phông chữ khi cào: nhanh hơn, ít tải cho study4 */
 const lightPage = async (ctx) => {
   const page = await ctx.newPage();
+  // study4 hỏi lại bằng confirm() (vd "Xóa bài làm đã lưu và bắt đầu...?", "Nộp bài?") -> đồng ý
+  page.on('dialog', (d) => d.accept().catch(() => {}));
   await page.route('**/*', (route) => {
     const type = route.request().resourceType();
     if (['image', 'media', 'font'].includes(type)) return route.abort();
@@ -98,6 +100,20 @@ const checkLogin = async () => {
   }
 };
 
+/** Tìm địa chỉ đầy đủ của đề trong catalog (đã cache) */
+const resolveTestUrl = async (study4Id) => {
+  const { getCatalog } = require('./catalog');
+  const { items } = await getCatalog();
+  const found = items.find((i) => i.study4Id === Number(study4Id));
+  if (!found) {
+    throw workerError('NOT_FOUND', `Không tìm thấy đề study4-${study4Id} trong ${items.length} đề của danh sách TOEIC`);
+  }
+  return found.url;
+};
+
+/** Trang đáp án của bài luyện tập có nhiều thẻ audio (mỗi nhóm câu 1 file); full test chỉ có 1 */
+const hasPerGroupAudio = (html) => (String(html).match(sel.audioTag) || []).length > 1;
+
 const normalizeResultUrl = (url) => {
   const u = new URL(url, config.study4Base);
   const m = u.pathname.match(sel.resultUrlPattern);
@@ -117,6 +133,19 @@ const answerAllFirstOption = (page) =>
     return names.size;
   }, sel.questionRadio);
 
+/** Bài làm dở từ lần trước: study4 hỏi "Làm bài mới / Khôi phục bài làm" -> chọn làm bài mới */
+const dismissUnfinishedAttempt = async (page) => {
+  await page.waitForTimeout(2000); // hộp thoại hiện sau khi trang dựng xong
+  const dialog = page.locator(sel.openDialog);
+  if ((await dialog.count()) === 0) return false;
+  const fresh = dialog.first().getByRole('button', { name: sel.startFreshButtonText });
+  if ((await fresh.count()) === 0) return false;
+  await fresh.click({ timeout: 10000 });
+  await dialog.first().waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
+  await page.waitForSelector(sel.questionRadio, { timeout: 60000 });
+  return true;
+};
+
 const clickByText = async (page, pattern) => {
   const btn = page.getByRole('button', { name: pattern }).last();
   if ((await btn.count()) === 0) return false;
@@ -130,39 +159,71 @@ const clickByText = async (page, pattern) => {
  * @param {number} study4Id
  * @param {{ onStage?: (stage: string) => void }} opts
  */
-const crawlExam = async (study4Id, { onStage = () => {} } = {}) => {
+const crawlExam = async (study4Id, { onStage = () => {}, testUrl = null } = {}) => {
   const ctx = await getContext();
   const page = await lightPage(ctx);
   try {
     onStage('open_test');
-    await page.goto(`${config.study4Base}/tests/${study4Id}/`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    // Trang đề phải có đuôi tên đề (/tests/<id>/<slug>/); /tests/<id>/ không phải trang đề
+    const url = testUrl || (await resolveTestUrl(study4Id));
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await assertNotBlocked(page);
     if (!(await isLoggedInOnPage(page))) {
       throw workerError('LOGIN_REQUIRED', 'Phiên study4 đã hết hạn. Chạy "npm run login" trong study4-worker để đăng nhập lại.');
     }
 
+    const partIds = await page.locator(sel.practicePartInputs(study4Id)).evaluateAll((els) => els.map((e) => e.value));
+
+    // Kết quả cũ của tài khoản: chỉ dùng nếu trang đáp án có audio theo từng nhóm (bài luyện tập đủ phần)
     let resultUrl = null;
-    const previous = page.locator(sel.previousResultLink(study4Id));
-    if ((await previous.count()) > 0) {
-      resultUrl = normalizeResultUrl(await previous.first().getAttribute('href'));
+    let cached = null;
+    const previousLinks = [
+      ...new Set(
+        (await page.locator(sel.previousResultLink(study4Id)).evaluateAll((els) => els.map((a) => a.getAttribute('href'))))
+          .map(normalizeResultUrl)
+          .filter(Boolean)
+      )
+    ].slice(0, 3);
+    for (const url of previousLinks) {
+      onStage('check_previous');
+      await page.goto(`${url}details/`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+      await assertNotBlocked(page);
+      const html = await page.content();
+      if (hasPerGroupAudio(html)) {
+        resultUrl = url;
+        cached = html;
+        break;
+      }
     }
 
     if (!resultUrl) {
       onStage('take_test');
-      await page.goto(`${config.study4Base}/tests/${study4Id}/start/`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      // Luyện tập chọn đủ các phần (có audio từng nhóm); không đọc được danh sách phần thì làm full test
+      const takeUrl =
+        partIds.length > 0
+          ? `${config.study4Base}/tests/${study4Id}/practice/?${partIds.map((id) => `part=${encodeURIComponent(id)}`).join('&')}`
+          : `${config.study4Base}/tests/${study4Id}/start/`;
+      await page.goto(takeUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await assertNotBlocked(page);
       await page.waitForSelector(sel.questionRadio, { timeout: 60000 });
+      await dismissUnfinishedAttempt(page);
       await answerAllFirstOption(page);
 
       onStage('submit');
-      page.on('dialog', (d) => d.accept().catch(() => {}));
-      if (!(await clickByText(page, sel.submitButtonText))) {
+      const submit = page.locator(sel.submitButton);
+      if ((await submit.count()) > 0) await submit.first().click({ timeout: 15000 });
+      else if (!(await clickByText(page, sel.submitButtonText))) {
         throw workerError('LAYOUT', 'Không tìm thấy nút nộp bài trên trang làm bài (study4 có thể đã đổi giao diện).');
       }
-      // Hộp xác nhận dạng modal (nếu có)
-      await page.waitForTimeout(1500);
-      if (!sel.resultUrlPattern.test(page.url())) await clickByText(page, sel.confirmButtonText).catch(() => {});
-      await page.waitForURL(sel.resultUrlPattern, { timeout: 90000 });
+      // Hộp "Bạn có chắc muốn nộp bài?" -> bấm "Nộp bài" bên trong hộp
+      const modal = page.locator(sel.confirmModal).filter({ has: page.getByRole('button', { name: sel.confirmButtonText }) });
+      try {
+        await modal.first().waitFor({ state: 'visible', timeout: 8000 });
+        await modal.first().getByRole('button', { name: sel.confirmButtonText }).first().click({ timeout: 10000 });
+      } catch {
+        // không có hộp xác nhận: có thể đã chuyển trang luôn
+      }
+      await page.waitForURL(sel.resultUrlPattern, { timeout: 120000 });
       resultUrl = normalizeResultUrl(page.url());
     }
 
@@ -174,9 +235,12 @@ const crawlExam = async (study4Id, { onStage = () => {} } = {}) => {
     const resultHtml = await page.content();
 
     onStage('fetch_details');
-    await page.goto(`${resultUrl}details/`, { waitUntil: 'domcontentloaded', timeout: 90000 });
-    await assertNotBlocked(page);
-    const detailsHtml = await page.content();
+    let detailsHtml = cached;
+    if (!detailsHtml) {
+      await page.goto(`${resultUrl}details/`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+      await assertNotBlocked(page);
+      detailsHtml = await page.content();
+    }
 
     return { resultUrl, resultHtml, detailsHtml };
   } finally {
@@ -185,4 +249,4 @@ const crawlExam = async (study4Id, { onStage = () => {} } = {}) => {
   }
 };
 
-module.exports = { getContext, closeBrowser, checkLogin, crawlExam, normalizeResultUrl, workerError };
+module.exports = { getContext, closeBrowser, checkLogin, crawlExam, normalizeResultUrl, hasPerGroupAudio, workerError };

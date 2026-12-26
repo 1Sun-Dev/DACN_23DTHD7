@@ -26,6 +26,7 @@ const ITEM_STATUS = {
 
 const STAGE_TEXT = {
   open_test: 'mở đề',
+  check_previous: 'xem kết quả cũ',
   take_test: 'làm bài',
   submit: 'nộp bài',
   fetch_result: 'tải kết quả',

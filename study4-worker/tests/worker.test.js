@@ -8,7 +8,7 @@ const { parseCatalogPage, isBlockedHtml, getCatalog, clearCatalogCache } = requi
 const { createJobQueue } = require('../src/jobQueue');
 const { createApp } = require('../src/server');
 const { msUntil, callWebhook } = require('../src/scheduler');
-const { normalizeResultUrl } = require('../src/study4Session');
+const { normalizeResultUrl, hasPerGroupAudio } = require('../src/study4Session');
 
 const TOKEN = 'a'.repeat(40);
 const FIXTURE = fs.readFileSync(path.join(__dirname, 'fixtures/catalog-page.html'), 'utf8');
@@ -51,6 +51,11 @@ test('chuẩn hóa URL kết quả', () => {
     'https://study4.com/tests/6852/toeic-lr-collection-1-test-1/results/39982042/'
   );
   assert.strictEqual(normalizeResultUrl('/tests/6852/'), null);
+});
+
+test('chỉ dùng lại kết quả có audio theo từng nhóm (bài luyện tập)', () => {
+  assert.strictEqual(hasPerGroupAudio('<audio class="x"><source src="T1_audio.mp3"></audio>'), false);
+  assert.strictEqual(hasPerGroupAudio('<audio><source src="1.mp3"></audio><audio controls><source src="2.mp3"></audio>'), true);
 });
 
 test('hàng đợi: tuần tự, lỗi lẻ vẫn chạy tiếp, BLOCKED dừng cả job', async () => {
